@@ -88,12 +88,12 @@ php artisan analysis:admin someone@example.com --revoke  # remove it
 
 ## Local setup
 
-Requirements: PHP 8.5, Composer, Node with pnpm, PostgreSQL (or SQLite for a
+Requirements: PHP 8.5, Composer, Node with npm, PostgreSQL (or SQLite for a
 quick local run).
 
 ```bash
 composer install
-pnpm install
+npm ci
 cp .env.example .env
 php artisan key:generate
 php artisan migrate --seed      # seeds the admin test@example.com / password
@@ -117,7 +117,17 @@ Without `--now` it queues one job per league.
 1. Create the application from this repository and attach a **PostgreSQL**
    database. Redis is not needed: the cache and the queue use the database
    (`CACHE_STORE=database`, `QUEUE_CONNECTION=database`).
-2. Build command: `composer install --no-dev --optimize-autoloader && pnpm install && pnpm build`.
+2. Build commands (Settings → Deployments → Build commands):
+
+    ```bash
+    composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
+    npm ci
+    npm run build
+    ```
+
+    `npm run build` writes `public/build` (ignored by git); without it every
+    page fails with `ViteManifestNotFoundException`.
+
 3. Deploy command: `php artisan migrate --force`.
 4. Enable the **scheduler** (it dispatches the history sync every two hours)
    and add a **queue worker** (`php artisan queue:work --timeout=1800`; one
@@ -131,5 +141,5 @@ Without `--now` it queues one job per league.
 php artisan test --coverage --min=100   # Pest, 100% coverage, ESPN always faked
 vendor/bin/pint --test                  # code style
 vendor/bin/phpstan analyse              # Larastan level 7
-pnpm types:check && pnpm check && pnpm build
+npm run types:check && npm run check && npm run build
 ```
