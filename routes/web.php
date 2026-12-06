@@ -1,6 +1,7 @@
 <?php
 
 use App\Analysis\AnalysisCenter;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\AnalysisCenterController;
 use App\Http\Controllers\GameMarkController;
 use App\Http\Middleware\EnsureAdmin;
@@ -23,6 +24,12 @@ Route::middleware(['auth', 'verified', EnsureAdmin::class])->group(function () {
         ->name('analysis.sport');
     Route::post('analysis/marks', [GameMarkController::class, 'store'])->name('analysis.marks.store');
     Route::delete('analysis/marks', [GameMarkController::class, 'destroy'])->name('analysis.marks.destroy');
+
+    Route::get('admin/users', [UserController::class, 'index'])->name('admin.users.index');
+    Route::post('admin/users', [UserController::class, 'store'])->name('admin.users.store');
+    Route::put('admin/users/{user}', [UserController::class, 'update'])->name('admin.users.update');
+    Route::put('admin/users/{user}/password', [UserController::class, 'password'])->name('admin.users.password');
+    Route::delete('admin/users/{user}', [UserController::class, 'destroy'])->name('admin.users.destroy');
 });
 
 require __DIR__.'/settings.php';

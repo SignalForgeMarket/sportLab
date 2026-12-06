@@ -197,6 +197,57 @@ const SPANISH: Record<string, string> = {
         'Verde: el mejor equipo en ese periodo.',
     'Games counted:': 'Partidos contados:',
     'Admin role required.': 'Se necesita el rol de administrador.',
+    Administration: 'Administración',
+    Users: 'Usuarios',
+    'Create users, change their role and reset their password.':
+        'Crea usuarios, cambia su rol y restablece su contraseña.',
+    'Search by name or email': 'Buscar por nombre o correo',
+    Name: 'Nombre',
+    Email: 'Correo',
+    Role: 'Rol',
+    'Email verified': 'Correo verificado',
+    'Two-factor': 'Dos pasos',
+    Created: 'Creado',
+    Actions: 'Acciones',
+    you: 'tú',
+    Admin: 'Admin',
+    User: 'Usuario',
+    Yes: 'Sí',
+    No: 'No',
+    On: 'Activo',
+    Off: 'Inactivo',
+    'No user matches the search.': 'Ningún usuario coincide con la búsqueda.',
+    Edit: 'Editar',
+    'New user': 'Nuevo usuario',
+    'Edit user': 'Editar usuario',
+    'Change the name, the email or the role.':
+        'Cambia el nombre, el correo o el rol.',
+    'The user signs in with this email and password.':
+        'El usuario entra con este correo y esta contraseña.',
+    Administrator: 'Administrador',
+    Cancel: 'Cancelar',
+    Save: 'Guardar',
+    Create: 'Crear',
+    Password: 'Contraseña',
+    'Confirm password': 'Confirmar contraseña',
+    'Reset password': 'Restablecer contraseña',
+    'This is your own password.': 'Es tu propia contraseña.',
+    'The user is signed out of every device and must use the new password.':
+        'Se cierra la sesión del usuario en todos sus dispositivos y deberá usar la nueva contraseña.',
+    Delete: 'Eliminar',
+    'Delete user': 'Eliminar usuario',
+    'The account, its marks and its passkeys are deleted. This cannot be undone.':
+        'Se eliminan la cuenta, sus marcas y sus passkeys. No se puede deshacer.',
+    'User created.': 'Usuario creado.',
+    'User updated.': 'Usuario actualizado.',
+    'Password reset.': 'Contraseña restablecida.',
+    'User deleted.': 'Usuario eliminado.',
+    'You cannot delete your own account here.':
+        'No puedes eliminar tu propia cuenta desde aquí.',
+    'You cannot remove your own admin role.':
+        'No puedes quitarte tu propio rol de administrador.',
+    'Profile updated.': 'Perfil actualizado.',
+    'Password updated.': 'Contraseña actualizada.',
 };
 
 export function translate(language: Language, text: string): string {

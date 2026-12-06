@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -13,10 +13,11 @@ import {
 } from '@/components/ui/sidebar';
 import { analysis } from '@/routes';
 import { useT } from '@/components/analysis/i18n';
-import { sportNavItems } from '@/components/analysis/sports';
+import { adminNavItems, sportNavItems } from '@/components/analysis/sports';
 
 export function AppSidebar() {
     const { t, language } = useT();
+    const { auth } = usePage().props;
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -34,6 +35,12 @@ export function AppSidebar() {
 
             <SidebarContent>
                 <NavMain items={sportNavItems(language)} label={t('Sports')} />
+                {auth.isAdmin && (
+                    <NavMain
+                        items={adminNavItems(language)}
+                        label={t('Administration')}
+                    />
+                )}
             </SidebarContent>
 
             <SidebarFooter>
