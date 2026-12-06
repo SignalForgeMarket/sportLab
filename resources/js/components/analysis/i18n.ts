@@ -1,0 +1,380 @@
+import { useCallback } from 'react';
+import type { Language } from '@/hooks/use-language';
+import { useLanguage } from '@/hooks/use-language';
+import type { Injury } from './types';
+
+// Spanish for every English phrase of the Analysis Center. Components are
+// written in English and pass each phrase through t(); a phrase missing here
+// shows in English. Team names, player names and other data stay as ESPN
+// sends them.
+const SPANISH: Record<string, string> = {
+    'Analysis Center': 'Centro de análisis',
+    'Read the games of one day before you decide. Nothing is bet from here.':
+        'Lee los partidos de un día antes de decidir. Desde aquí no se apuesta nada.',
+    'Previous day': 'Día anterior',
+    'Next day': 'Día siguiente',
+    Day: 'Día',
+    Today: 'Hoy',
+    Tomorrow: 'Mañana',
+    Language: 'Idioma',
+    Football: 'Fútbol americano',
+    Basketball: 'Baloncesto',
+    Hockey: 'Hockey',
+    Soccer: 'Fútbol',
+    Sports: 'Deportes',
+    League: 'Liga',
+    'Search team': 'Buscar equipo',
+    'Sort: kickoff time': 'Orden: hora de inicio',
+    'Largest Elo rank gap': 'Mayor diferencia de rango Elo',
+    'Longest streak': 'Racha más larga',
+    'Most days of rest': 'Más días de descanso',
+    'All games': 'Todos los partidos',
+    'Marked only': 'Solo marcados',
+    'With a high-importance injury': 'Con una baja de importancia alta',
+    'With a missing regular': 'Con un titular habitual fuera',
+    'Uneven stakes': 'Lo que se juega es desigual',
+    'Failed to load the games.': 'No se pudieron cargar los partidos.',
+    'Failed to load the game.': 'No se pudo cargar el partido.',
+    'Failed to save the mark.': 'No se pudo guardar la marca.',
+    'Loading the games.': 'Cargando los partidos.',
+    'Loading the game.': 'Cargando el partido.',
+    'No games on this day.': 'No hay partidos este día.',
+    'No games match the filters.': 'Ningún partido cumple los filtros.',
+    Condition: 'Condición',
+    Team: 'Equipo',
+    'At stake': 'En juego',
+    'Elo rank': 'Rango Elo',
+    Record: 'Récord',
+    'Home / road': 'Casa / fuera',
+    Streak: 'Racha',
+    'Last 5': 'Últimos 5',
+    PF: 'PF',
+    PA: 'PC',
+    GF: 'GF',
+    GA: 'GC',
+    'Diff.': 'Dif.',
+    Injuries: 'Bajas',
+    Absences: 'Ausencias',
+    Rest: 'Descanso',
+    Home: 'Local',
+    Away: 'Visitante',
+    home: 'casa',
+    road: 'fuera',
+    d: 'd',
+    Live: 'En juego',
+    Final: 'Final',
+    Analyze: 'Analizar',
+    '★ Marked': '★ Marcado',
+    '☆ Mark': '☆ Marcar',
+    'Uneven stakes:': 'Se juegan cosas distintas:',
+    'needs it more': 'lo necesita más',
+    Indoor: 'Bajo techo',
+    'Elo rank: the team’s place in our Elo model (1 is the best). PF and PA: average points for and against per game this season. Rest: days since the last game. Last 5: the newest game is on the left.':
+        'Rango Elo: el puesto del equipo en nuestro modelo Elo (1 es el mejor). PF y PC: puntos a favor y en contra por partido esta temporada. Descanso: días desde el último partido. Últimos 5: el partido más reciente está a la izquierda.',
+    'Elo rank: the team’s place in our Elo model for this league (1 is the best). GF and GA: average goals for and against per game this season. Absences: regular starters missing from the published lineup. Last 5: the newest game is on the left.':
+        'Rango Elo: el puesto del equipo en nuestro modelo Elo de esta liga (1 es el mejor). GF y GC: goles a favor y en contra por partido esta temporada. Ausencias: titulares habituales que faltan en la alineación publicada. Últimos 5: el partido más reciente está a la izquierda.',
+    'Game analysis': 'Análisis del partido',
+    Close: 'Cerrar',
+    'High stakes': 'Mucho en juego',
+    'Medium stakes': 'Algo en juego',
+    'Low stakes': 'Poco en juego',
+    'Nothing at stake': 'Nada en juego',
+    'Postseason game': 'Partido de postemporada',
+    Eliminated: 'Eliminado',
+    'Out of the race': 'Fuera de la carrera',
+    'Already in the postseason': 'Ya clasificado a la postemporada',
+    'Playing for the conference title': 'Juega por el título de conferencia',
+    'Already bowl eligible': 'Ya elegible para un bowl',
+    'In the race': 'En la carrera',
+    'Early in the season': 'Inicio de temporada',
+    'Long shot': 'Opción remota',
+    'Almost sure to qualify': 'Casi seguro de clasificar',
+    'Non-conference game': 'Partido fuera de la conferencia',
+    'Out of the top-4 conference seeds':
+        'Fuera de los 4 primeros de la conferencia',
+    'Top-4 conference seed secured': 'Puesto entre los 4 primeros asegurado',
+    'Independent team': 'Equipo independiente',
+    'In the title race': 'En la lucha por el título',
+    'In the race for a qualification place':
+        'En la lucha por un puesto de clasificación',
+    'Fighting to avoid relegation': 'Luchando por evitar el descenso',
+    'Nothing left to play for': 'Ya no se juega nada',
+    'Chance of bowl eligibility': 'Probabilidad de ser elegible para un bowl',
+    'Chance of a top-4 conference seed':
+        'Probabilidad de quedar entre los 4 primeros de la conferencia',
+    'Chance of the top 10 (play-in)':
+        'Probabilidad de quedar entre los 10 primeros (play-in)',
+    'Playoff chance': 'Probabilidad de playoffs',
+    'Chance to win the league': 'Probabilidad de ganar la liga',
+    'Chance to finish in:': 'Probabilidad de terminar en:',
+    'Chance to stay out of:': 'Probabilidad de evitar:',
+    'If it loses': 'Si pierde',
+    Now: 'Ahora',
+    'If it wins': 'Si gana',
+    'This game moves the chance by': 'Este partido mueve la probabilidad en',
+    'No depth chart': 'Sin depth chart',
+    'High importance': 'Importancia alta',
+    'Medium importance': 'Importancia media',
+    'Low importance': 'Importancia baja',
+    Out: 'Fuera',
+    'Injured reserve': 'Reserva de lesionados',
+    Doubtful: 'Dudoso',
+    Questionable: 'En duda',
+    'Not in the starting lineup': 'No está en la alineación titular',
+    Starter: 'Titular',
+    Backup: 'Suplente',
+    'Low on the depth chart': 'Bajo en el depth chart',
+    'Not on the depth chart': 'No está en el depth chart',
+    '1st quarter': '1.er cuarto',
+    '2nd quarter': '2.º cuarto',
+    '3rd quarter': '3.er cuarto',
+    '4th quarter': '4.º cuarto',
+    '1st period': '1.er periodo',
+    '2nd period': '2.º periodo',
+    '3rd period': '3.er periodo',
+    'First half': 'Primera mitad',
+    'Second half': 'Segunda mitad',
+    'Full game': 'Partido completo',
+    scores: 'anota',
+    allows: 'recibe',
+    'No injuries listed.': 'No hay lesiones en la lista.',
+    'No regular is missing from the lineup.':
+        'No falta ningún titular habitual en la alineación.',
+    'Last game played:': 'Último partido jugado:',
+    'Games missed:': 'Partidos perdidos:',
+    'Team record without him:': 'Récord del equipo sin él:',
+    'He played the last game.': 'Jugó el último partido.',
+    'No box-score line this season, so we cannot tell when the absence started.':
+        'Sin línea en el box score esta temporada: no se sabe cuándo empezó la baja.',
+    'Reported:': 'Reportado:',
+    'Expected back:': 'Regreso estimado:',
+    'Starts in the last 5:': 'Titularidades en los últimos 5:',
+    'What is at stake': 'Qué se juega',
+    'games left:': 'partidos restantes:',
+    'No standings for this team.': 'No hay clasificación para este equipo.',
+    'needs this game more than its opponent.':
+        'necesita este partido más que su rival.',
+    'Days since the last game': 'Días desde el último partido',
+    'last game': 'último partido',
+    'Same rest for both teams.': 'Mismo descanso para los dos equipos.',
+    'has more rest, in days:': 'tiene más descanso, en días:',
+    Weather: 'Clima',
+    'No forecast yet.': 'Aún no hay pronóstico.',
+    'Played indoors: the weather does not affect this game.':
+        'Se juega bajo techo: el clima no afecta este partido.',
+    Temperature: 'Temperatura',
+    'Wind gusts': 'Ráfagas de viento',
+    'Chance of rain': 'Probabilidad de lluvia',
+    'High impact: strong wind, likely rain, or deep cold can cut the scoring and the passing game.':
+        'Impacto alto: viento fuerte, lluvia probable o frío intenso pueden bajar la anotación y el juego de pase.',
+    'Medium impact: watch the wind and the rain.':
+        'Impacto medio: atención al viento y a la lluvia.',
+    'Low impact: good conditions to score.':
+        'Impacto bajo: buenas condiciones para anotar.',
+    'Earlier meetings': 'Enfrentamientos anteriores',
+    'Ties:': 'Empates:',
+    'Draws:': 'Empates:',
+    'Seasons read:': 'Temporadas leídas:',
+    'No meetings in the seasons we read.':
+        'No hay enfrentamientos en las temporadas leídas.',
+    at: 'en',
+    Tie: 'Empate',
+    Draw: 'Empate',
+    Won: 'Ganó',
+    'Main injuries': 'Bajas principales',
+    'Missing regulars': 'Titulares habituales fuera',
+    'ESPN publishes no soccer injury report. A regular starter (3 or more starts in the last 5 games) who is not in the published starting lineup shows here.':
+        'ESPN no publica lesiones de fútbol. Aquí aparece un titular habitual (3 o más titularidades en los últimos 5 partidos) que no está en la alineación titular publicada.',
+    'The lineup is not published yet. These are the regular starters:':
+        'La alineación aún no está publicada. Estos son los titulares habituales:',
+    'No regular starters found in the box scores.':
+        'No se encontraron titulares habituales en los box scores.',
+    'Average points per period': 'Puntos promedio por periodo',
+    'Average goals per half': 'Goles promedio por mitad',
+    Season: 'Temporada',
+    'Today’s condition': 'Condición de hoy',
+    'Green: the better team in that period.':
+        'Verde: el mejor equipo en ese periodo.',
+    'Games counted:': 'Partidos contados:',
+    'Admin role required.': 'Se necesita el rol de administrador.',
+};
+
+export function translate(language: Language, text: string): string {
+    return language === 'es' ? (SPANISH[text] ?? text) : text;
+}
+
+/** The language and a t() bound to it. */
+export function useT(): {
+    language: Language;
+    t: (text: string) => string;
+} {
+    const { language } = useLanguage();
+    const t = useCallback(
+        (text: string) => translate(language, text),
+        [language],
+    );
+
+    return { language, t };
+}
+
+/** A result letter: W/L/T (D in soccer) in English, G/P/E in Spanish. */
+export function letter(result: string, language: Language): string {
+    if (language !== 'es') {
+        return result;
+    }
+
+    return result === 'W' ? 'G' : result === 'L' ? 'P' : 'E';
+}
+
+// Spanish names for the positions ESPN reports. English uses ESPN's own name.
+const POSITION_ES: Record<string, string> = {
+    QB: 'Quarterback',
+    RB: 'Corredor',
+    FB: 'Fullback',
+    WR: 'Receptor abierto',
+    TE: 'Ala cerrada',
+    OT: 'Tackle ofensivo',
+    T: 'Tackle ofensivo',
+    OG: 'Guardia ofensivo',
+    G_football: 'Guardia ofensivo',
+    C_football: 'Centro',
+    OL: 'Línea ofensiva',
+    DE: 'Ala defensiva',
+    DT: 'Tackle defensivo',
+    NT: 'Tackle nariz',
+    DL: 'Línea defensiva',
+    LB: 'Apoyador',
+    ILB: 'Apoyador interior',
+    OLB: 'Apoyador exterior',
+    CB: 'Esquinero',
+    S: 'Profundo',
+    FS: 'Profundo libre',
+    SS: 'Profundo fuerte',
+    DB: 'Defensivo profundo',
+    K: 'Pateador',
+    PK: 'Pateador',
+    P: 'Despejador',
+    LS: 'Snapper largo',
+    PG: 'Base',
+    SG: 'Escolta',
+    SF: 'Alero',
+    PF: 'Ala-pívot',
+    C_basketball: 'Pívot',
+    G_basketball: 'Base / escolta',
+    F_basketball: 'Alero / ala-pívot',
+    C_hockey: 'Centro',
+    LW_hockey: 'Ala izquierda',
+    RW_hockey: 'Ala derecha',
+    W: 'Ala',
+    D_hockey: 'Defensa',
+    G_hockey: 'Portero',
+    G_soccer: 'Portero',
+    GK_soccer: 'Portero',
+    D_soccer: 'Defensa',
+    CD_soccer: 'Defensa central',
+    LB_soccer: 'Lateral izquierdo',
+    RB_soccer: 'Lateral derecho',
+    WB_soccer: 'Carrilero',
+    DM_soccer: 'Mediocentro defensivo',
+    M_soccer: 'Centrocampista',
+    CM_soccer: 'Centrocampista',
+    LM_soccer: 'Interior izquierdo',
+    RM_soccer: 'Interior derecho',
+    AM_soccer: 'Mediapunta',
+    F_soccer: 'Delantero',
+    CF_soccer: 'Delantero centro',
+    LW_soccer: 'Extremo izquierdo',
+    RW_soccer: 'Extremo derecho',
+    SUB_soccer: 'Suplente',
+};
+
+export function positionLabel(
+    injury: Pick<Injury, 'position' | 'position_name'>,
+    language: Language,
+    category: string,
+): string {
+    const abbr = (injury.position || '').toUpperCase();
+
+    if (language === 'es') {
+        // Soccer adds a side: "CD-L" is a center-left defender.
+        const base = category === 'soccer' ? abbr.split('-')[0] : abbr;
+        const name =
+            POSITION_ES[`${base}_${category}`] ??
+            (category === 'soccer' ? undefined : POSITION_ES[base]);
+
+        if (name) {
+            return name;
+        }
+    }
+
+    return injury.position_name || abbr || '—';
+}
+
+function locale(language: Language): string {
+    return language === 'es' ? 'es-ES' : 'en-US';
+}
+
+export function shortDate(value: string | null, language: Language): string {
+    if (!value) {
+        return '—';
+    }
+
+    const when = new Date(`${value}T12:00:00Z`);
+
+    if (Number.isNaN(when.getTime())) {
+        return value;
+    }
+
+    return when.toLocaleDateString(locale(language), {
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'UTC',
+    });
+}
+
+export function kickoffText(
+    game: { state: string; start_time: string | null },
+    language: Language,
+): string {
+    if (game.state === 'in') {
+        return translate(language, 'Live');
+    }
+
+    if (game.state === 'post') {
+        return translate(language, 'Final');
+    }
+
+    if (!game.start_time) {
+        return '—';
+    }
+
+    const when = new Date(game.start_time);
+
+    if (Number.isNaN(when.getTime())) {
+        return '—';
+    }
+
+    return when.toLocaleString(locale(language), {
+        timeZone: 'America/New_York',
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
+
+export function num(value: number | null | undefined, digits = 1): string {
+    return value == null ? '—' : value.toFixed(digits);
+}
+
+export function pct(value: number | null | undefined): string {
+    return value == null ? '—' : `${Math.round(value * 100)}%`;
+}
+
+export function shiftDay(value: string, days: number): string {
+    const when = new Date(`${value}T12:00:00Z`);
+    when.setUTCDate(when.getUTCDate() + days);
+
+    return when.toISOString().slice(0, 10);
+}

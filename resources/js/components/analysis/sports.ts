@@ -1,0 +1,23 @@
+import type { LucideIcon } from 'lucide-react';
+import { Dribbble, Goal, Snowflake, Trophy } from 'lucide-react';
+import { sport } from '@/routes/analysis';
+import type { NavItem } from '@/types';
+import { translate } from './i18n';
+import type { Language } from '@/hooks/use-language';
+
+// The sports of the side menu, in the same order as
+// AnalysisCenter::CATEGORIES. Each one is its own page.
+export const SPORTS: { category: string; title: string; icon: LucideIcon }[] = [
+    { category: 'football', title: 'Football', icon: Trophy },
+    { category: 'basketball', title: 'Basketball', icon: Dribbble },
+    { category: 'hockey', title: 'Hockey', icon: Snowflake },
+    { category: 'soccer', title: 'Soccer', icon: Goal },
+];
+
+export function sportNavItems(language: Language): NavItem[] {
+    return SPORTS.map((item) => ({
+        title: translate(language, item.title),
+        href: sport(item.category),
+        icon: item.icon,
+    }));
+}
