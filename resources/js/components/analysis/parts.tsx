@@ -43,6 +43,42 @@ export function Rank({ team }: { team: Team }) {
     );
 }
 
+/**
+ * A team's place in the league in attack or defense (#1 is the best): green in
+ * the top quarter, red in the bottom quarter.
+ */
+export function UnitRank({
+    rank,
+    teams,
+    unit,
+}: {
+    rank: number | null;
+    teams: number | null;
+    unit: 'offense' | 'defense';
+}) {
+    const { t } = useT();
+
+    if (rank == null || teams == null) {
+        return null;
+    }
+
+    const tone =
+        rank <= Math.ceil(teams / 4)
+            ? 'text-emerald-400'
+            : rank > teams - Math.ceil(teams / 4)
+              ? 'text-red-400'
+              : 'text-slate-400';
+
+    return (
+        <span
+            title={`${t(unit === 'offense' ? 'Attack' : 'Defense')}: #${rank} ${t('of')} ${teams}`}
+            className={`text-[11px] font-medium tabular-nums ${tone}`}
+        >
+            #{rank}
+        </span>
+    );
+}
+
 // How much the game matters to each team (app/Analysis/Stakes): from the
 // standings, the chance to reach the line (or stay out of a bottom zone) if
 // the team wins today against if it loses.
@@ -496,11 +532,25 @@ export function TeamRow({ team, opponent }: { team: Team; opponent: Team }) {
                 className={`tabular-nums ${better(team.points_for, opponent.points_for)}`}
             >
                 {num(team.points_for)}
+                <div>
+                    <UnitRank
+                        rank={team.offense_rank}
+                        teams={team.unit_teams}
+                        unit="offense"
+                    />
+                </div>
             </div>
             <div
                 className={`tabular-nums ${better(team.points_against, opponent.points_against, true)}`}
             >
                 {num(team.points_against)}
+                <div>
+                    <UnitRank
+                        rank={team.defense_rank}
+                        teams={team.unit_teams}
+                        unit="defense"
+                    />
+                </div>
             </div>
             <div
                 className={`tabular-nums ${diff == null ? 'text-slate-500' : diff >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
