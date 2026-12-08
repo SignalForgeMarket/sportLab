@@ -180,6 +180,38 @@ final class Form
     }
 
     /**
+     * One team's last games against anyone, newest first, played before
+     * $before: the date, home or away, the opponent, the score and the result.
+     *
+     * @param  iterable<Game>  $games
+     * @return list<array{date: string, home: bool, opponent_abbr: string, own: int, opp: int, result: string}>
+     */
+    public static function recentGames(iterable $games, string $team, ?CarbonImmutable $before, string $tie = 'T', int $count = 5): array
+    {
+        $limit = $before?->format('Y-m-d');
+        $found = [];
+        foreach ($games as $g) {
+            $day = $g->day->format('Y-m-d');
+            if (($g->home_id !== $team && $g->away_id !== $team) || ($limit !== null && $day >= $limit)) {
+                continue;
+            }
+            $home = $g->home_id === $team;
+            $row = [
+                'date' => $day,
+                'home' => $home,
+                'opponent_abbr' => $home ? $g->away_abbr : $g->home_abbr,
+                'own' => $home ? $g->home_score : $g->away_score,
+                'opp' => $home ? $g->away_score : $g->home_score,
+            ];
+            $row['result'] = self::result($row, $tie);
+            $found[] = $row;
+        }
+        usort($found, fn (array $a, array $b) => strcmp($b['date'], $a['date']));
+
+        return array_slice($found, 0, $count);
+    }
+
+    /**
      * Earlier meetings of the two teams, newest first.
      *
      * @param  iterable<Game>  $games

@@ -151,3 +151,30 @@ it('counts every meeting with no limit', function () {
     expect($h2h['away_wins'])->toBe(1)
         ->and($h2h['meetings'])->toHaveCount(1);
 });
+
+it('lists the last games of one team against anyone', function () {
+    $game = fn (string $day, string $home, string $away, string $ha, string $aa, int $hs, int $as) => new Game([
+        'day' => $day, 'home_id' => $home, 'away_id' => $away, 'home_abbr' => $ha, 'away_abbr' => $aa,
+        'home_score' => $hs, 'away_score' => $as,
+    ]);
+    $games = [
+        $game('2026-10-01', '1', '2', 'BUF', 'MIA', 24, 17),
+        $game('2026-10-08', '3', '1', 'NYJ', 'BUF', 10, 20),
+        $game('2026-10-15', '1', '4', 'BUF', 'NE', 14, 14),
+        $game('2026-10-22', '5', '6', 'KC', 'DEN', 30, 3),
+        $game('2026-10-29', '7', '1', 'LAC', 'BUF', 31, 7),
+        $game('2026-11-05', '1', '8', 'BUF', 'PIT', 9, 6),
+        $game('2026-11-12', '9', '1', 'BAL', 'BUF', 3, 0),
+        $game('2026-11-19', '1', '2', 'BUF', 'MIA', 1, 0),
+    ];
+
+    $rows = Form::recentGames($games, '1', CarbonImmutable::parse('2026-11-19'), 'T');
+
+    expect($rows)->toBe([
+        ['date' => '2026-11-12', 'home' => false, 'opponent_abbr' => 'BAL', 'own' => 0, 'opp' => 3, 'result' => 'L'],
+        ['date' => '2026-11-05', 'home' => true, 'opponent_abbr' => 'PIT', 'own' => 9, 'opp' => 6, 'result' => 'W'],
+        ['date' => '2026-10-29', 'home' => false, 'opponent_abbr' => 'LAC', 'own' => 7, 'opp' => 31, 'result' => 'L'],
+        ['date' => '2026-10-15', 'home' => true, 'opponent_abbr' => 'NE', 'own' => 14, 'opp' => 14, 'result' => 'T'],
+        ['date' => '2026-10-08', 'home' => false, 'opponent_abbr' => 'NYJ', 'own' => 20, 'opp' => 10, 'result' => 'W'],
+    ]);
+});

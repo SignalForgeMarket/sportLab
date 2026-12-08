@@ -105,6 +105,8 @@ class AnalysisCenter
                     $kickoff,
                     $league->historySeasons(),
                 ),
+                'away_recent' => Form::recentGames($this->recent($league, $game['away']['id'], $day, $kickoff), $game['away']['id'], $kickoff, $league->tieLetter()),
+                'home_recent' => Form::recentGames($this->recent($league, $game['home']['id'], $day, $kickoff), $game['home']['id'], $kickoff, $league->tieLetter()),
                 'away_regulars' => $soccer ? Injuries::regulars($game['away']['id'], $away, $boxes) : null,
                 'home_regulars' => $soccer ? Injuries::regulars($game['home']['id'], $home, $boxes) : null,
             ];
@@ -323,6 +325,26 @@ class AnalysisCenter
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $q->where('home_id', $h)->where('away_id', $a))
                 ->orWhere(fn ($q) => $q->where('home_id', $a)->where('away_id', $h)))
+            ->get();
+    }
+
+    /**
+     * One team's last stored games against anyone, from this season and the
+     * one before (so a team early in the season still shows five).
+     *
+     * @return Collection<int, Game>
+     */
+    private function recent(League $league, string $team, CarbonImmutable $day, ?CarbonImmutable $kickoff, int $count = 5): Collection
+    {
+        $season = $league->seasonOf($day);
+
+        return Game::query()
+            ->where('sport', $league->sport)
+            ->whereBetween('season', [$season - 1, $season])
+            ->where(fn ($q) => $q->where('home_id', $team)->orWhere('away_id', $team))
+            ->when($kickoff !== null, fn ($q) => $q->where('day', '<', $kickoff->format('Y-m-d')))
+            ->orderByDesc('day')
+            ->limit($count)
             ->get();
     }
 
