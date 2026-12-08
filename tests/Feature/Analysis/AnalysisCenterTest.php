@@ -443,3 +443,46 @@ it('lists every league tab and builds the scoreboard and standings urls', functi
         ->and($center->standingsUrl(League::get('hockey/nhl')))->toBe(F::STANDINGS.'/hockey/nhl/standings?level=3')
         ->and(AnalysisCenter::trimSummary(['injuries' => [], 'rosters' => [], 'boxscore' => []]))->toBe(['injuries' => [], 'rosters' => []]);
 });
+
+it('exports every game of the chosen leagues with its detail and a glossary', function () {
+    fakeNfl();
+    GameMark::query()->create(['user_id' => $this->admin->id, 'sport' => 'football/nfl', 'espn_id' => '401']);
+
+    $response = $this->get('/analysis/export/download?day=2026-12-06&sports[]=football/nfl')
+        ->assertOk()
+        ->assertHeader('Content-Disposition', 'attachment; filename="analysis-center-2026-12-06.json"');
+
+    expect($response->json('date'))->toBe('2026-12-06')
+        ->and($response->json('games_count'))->toBe(2)
+        ->and($response->json('about.glossary'))->toHaveKeys(['team.elo_rank', 'team.offense_rank / defense_rank', 'detail.away_recent / home_recent'])
+        ->and($response->json('leagues'))->toHaveCount(1)
+        ->and($response->json('leagues.0.league'))->toBe('NFL')
+        ->and($response->json('leagues_failed'))->toBe([]);
+
+    $game = $response->json('leagues.0.games.0');
+    expect($game['espn_id'])->toBe('401')
+        ->and($game['marked'])->toBeTrue()
+        ->and($game['home']['abbr'])->toBe('BUF')
+        ->and($game['detail'])->toHaveKeys([
+            'away_scoring', 'home_scoring', 'away_injuries', 'home_injuries',
+            'head_to_head', 'away_recent', 'home_recent', 'away_regulars', 'home_regulars',
+        ])
+        ->and($game['detail'])->not->toHaveKeys(['game', 'sport', 'periods'])
+        // The same detail the Analyze panel reads.
+        ->and($game['detail']['head_to_head'])->toBe($this->getJson('/analysis/games/401?sport=football/nfl&day=2026-12-06')->json('head_to_head'))
+        ->and($response->json('leagues.0.games.1.marked'))->toBeFalse();
+});
+
+it('refuses an export with no league or an unknown one', function () {
+    $this->getJson('/analysis/export/download?day=2026-12-06')->assertUnprocessable();
+    $this->getJson('/analysis/export/download?sports[]=football/xfl')->assertUnprocessable();
+});
+
+it('renders the export page with every league', function () {
+    $this->get('/analysis/export')
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('analysis/export')
+            ->where('today', '2026-12-06')
+            ->has('leagues', count(League::all())));
+});

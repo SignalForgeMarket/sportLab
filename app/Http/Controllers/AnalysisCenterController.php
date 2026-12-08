@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Analysis\AnalysisCenter;
+use App\Analysis\Export;
 use App\Analysis\League;
 use App\Analysis\Support\Day;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -61,6 +63,49 @@ class AnalysisCenterController extends Controller
         abort_if($detail === null, 404, 'Game not found');
 
         return response()->json($detail);
+    }
+
+    /**
+     * GET /analysis/export — the one place to download everything as JSON.
+     */
+    public function exportPage(): Response
+    {
+        return Inertia::render('analysis/export', [
+            'leagues' => AnalysisCenter::leagueTabs(),
+            'today' => Day::today()->format('Y-m-d'),
+        ]);
+    }
+
+    /**
+     * GET /analysis/export/download?day=&sports[]= — every game of the chosen
+     * leagues on one day, with its full detail and a glossary, as a JSON file.
+     */
+    public function exportDownload(Request $request, Export $export): JsonResponse
+    {
+        $data = $request->validate([
+            'day' => ['nullable', 'date_format:Y-m-d'],
+            'sports' => ['required', 'array', 'min:1'],
+            'sports.*' => ['string', Rule::in(array_keys(League::all()))],
+        ]);
+        $day = isset($data['day']) ? (Day::parse((string) $data['day']) ?? Day::today()) : Day::today();
+        $leagues = array_values(array_map(
+            fn (string $sport) => League::get($sport),
+            array_unique(array_map('strval', (array) $data['sports'])),
+        ));
+
+        /** @var User $user */
+        $user = $request->user();
+        $marks = [];
+        foreach ($user->gameMarks()->get(['sport', 'espn_id']) as $mark) {
+            $marks[(string) $mark->sport][(string) $mark->espn_id] = true;
+        }
+
+        // A first export reads the box scores of many earlier games from ESPN.
+        set_time_limit(300);
+
+        return response()
+            ->json($export->build($leagues, $day, $marks), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
+            ->header('Content-Disposition', 'attachment; filename="analysis-center-'.$day->format('Y-m-d').'.json"');
     }
 
     /**

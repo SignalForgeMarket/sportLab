@@ -173,6 +173,31 @@ const SPANISH: Record<string, string> = {
         'Impacto bajo: buenas condiciones para anotar.',
     'Earlier meetings': 'Enfrentamientos anteriores',
     'Last 5 games': 'Últimos 5 partidos',
+    'Export data': 'Exportar datos',
+    'Download everything the Analysis Center has for one day in a single JSON file: every game of the leagues you pick, with its full detail and a glossary of every field. Hand it to an AI to ask about the day.':
+        'Descarga en un solo archivo JSON todo lo que el Centro de análisis tiene de un día: cada partido de las ligas que elijas, con su detalle completo y un glosario de cada campo. Pásaselo a una IA para preguntarle sobre el día.',
+    Leagues: 'Ligas',
+    All: 'Todas',
+    None: 'Ninguna',
+    'Download JSON': 'Descargar JSON',
+    'Preparing the file…': 'Preparando el archivo…',
+    'Leagues picked:': 'Ligas elegidas:',
+    'The first export of a day reads the box scores of many earlier games from ESPN and can take a minute or two. Later exports are fast.':
+        'La primera exportación de un día lee de ESPN los box scores de muchos partidos anteriores y puede tardar uno o dos minutos. Las siguientes son rápidas.',
+    'The export failed. Try again, or pick fewer leagues.':
+        'La exportación falló. Inténtalo de nuevo o elige menos ligas.',
+    'Downloaded:': 'Descargado:',
+    'games in': 'partidos en',
+    leagues: 'ligas',
+    'No games:': 'Sin partidos:',
+    'Could not be read:': 'No se pudieron leer:',
+    'Prompt for the AI': 'Instrucción para la IA',
+    Copy: 'Copiar',
+    Copied: 'Copiado',
+    'I am attaching a JSON file with every game of the day and all the data our Analysis Center has on each one (the about section explains every field). Based only on this data, which game do you consider the safest of the day, and why? Rank your top 3, cite the data behind each pick, and say what could go wrong.':
+        'Te adjunto un archivo JSON con todos los partidos del día y todos los datos que nuestro Centro de análisis tiene de cada uno (la sección about explica cada campo). Basándote solo en estos datos, ¿cuál consideras que es el partido más seguro del día y por qué? Dame tu top 3, cita los datos que respaldan cada elección y di qué podría salir mal.',
+    'Attach the downloaded file to your conversation with the AI and paste this prompt. The answer is the AI’s reading of the data, not a prediction from this app.':
+        'Adjunta el archivo descargado a tu conversación con la IA y pega esta instrucción. La respuesta es la lectura que la IA hace de los datos, no una predicción de esta app.',
     Attack: 'Ataque',
     Defense: 'Defensa',
     of: 'de',
