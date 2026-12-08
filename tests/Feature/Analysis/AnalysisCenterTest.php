@@ -103,6 +103,10 @@ it('lists the NFL games of a day with form, ranks, injuries, weather, stakes and
         'last_five' => ['W', 'W', 'L'],
         'points_for' => 21.3,
         'points_against' => 20.0,
+        // BUF is the only team with an Elo rank in the fixture.
+        'offense_rank' => 1,
+        'defense_rank' => 1,
+        'unit_teams' => 1,
         'rest_days' => 7,
         'last_game' => '2026-11-29',
         'injury_count' => 2,
@@ -130,6 +134,9 @@ it('lists the NFL games of a day with form, ranks, injuries, weather, stakes and
         'condition_record' => '0-1',
         'streak' => 'T1',
         'last_five' => ['T', 'L'],
+        'offense_rank' => null,
+        'defense_rank' => null,
+        'unit_teams' => null,
         'rest_days' => 6,
         'injury_count' => 1,
     ])

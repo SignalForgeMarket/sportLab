@@ -17,6 +17,7 @@ import {
     StakesBar,
     StatusBadge,
     Streak,
+    UnitRank,
     WEATHER_TONE,
     stakesLabel,
     stakesReason,
@@ -397,6 +398,29 @@ export function DetailPanel({
                         <div className="mt-1 text-xs text-slate-400">
                             {t('Elo rank')} <Rank team={team} />
                         </div>
+                        {team.unit_teams != null ? (
+                            <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-400">
+                                <span>
+                                    {t('Attack')}{' '}
+                                    <UnitRank
+                                        rank={team.offense_rank}
+                                        teams={team.unit_teams}
+                                        unit="offense"
+                                    />
+                                </span>
+                                <span>
+                                    {t('Defense')}{' '}
+                                    <UnitRank
+                                        rank={team.defense_rank}
+                                        teams={team.unit_teams}
+                                        unit="defense"
+                                    />
+                                </span>
+                                <span className="text-slate-500">
+                                    {t('of')} {team.unit_teams}
+                                </span>
+                            </div>
+                        ) : null}
                     </div>
                 ))}
                 <div className="order-2 pt-6 text-slate-500">@</div>

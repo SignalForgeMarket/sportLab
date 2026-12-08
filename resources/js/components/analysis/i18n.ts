@@ -69,10 +69,10 @@ const SPANISH: Record<string, string> = {
     'Uneven stakes:': 'Se juegan cosas distintas:',
     'needs it more': 'lo necesita más',
     Indoor: 'Bajo techo',
-    'Elo rank: the team’s place in our Elo model (1 is the best). PF and PA: average points for and against per game this season. Rest: days since the last game. Last 5: the newest game is on the left.':
-        'Rango Elo: el puesto del equipo en nuestro modelo Elo (1 es el mejor). PF y PC: puntos a favor y en contra por partido esta temporada. Descanso: días desde el último partido. Últimos 5: el partido más reciente está a la izquierda.',
-    'Elo rank: the team’s place in our Elo model for this league (1 is the best). GF and GA: average goals for and against per game this season. Absences: regular starters missing from the published lineup. Last 5: the newest game is on the left.':
-        'Rango Elo: el puesto del equipo en nuestro modelo Elo de esta liga (1 es el mejor). GF y GC: goles a favor y en contra por partido esta temporada. Ausencias: titulares habituales que faltan en la alineación publicada. Últimos 5: el partido más reciente está a la izquierda.',
+    'Elo rank: the team’s place in our Elo model (1 is the best). PF and PA: average points for and against per game this season; the # under them is the team’s place in the league in attack and in defense (1 is the best). Rest: days since the last game. Last 5: the newest game is on the left.':
+        'Rango Elo: el puesto del equipo en nuestro modelo Elo (1 es el mejor). PF y PC: puntos a favor y en contra por partido esta temporada; el # debajo es el puesto del equipo en la liga en ataque y en defensa (1 es el mejor). Descanso: días desde el último partido. Últimos 5: el partido más reciente está a la izquierda.',
+    'Elo rank: the team’s place in our Elo model for this league (1 is the best). GF and GA: average goals for and against per game this season; the # under them is the team’s place in the league in attack and in defense (1 is the best). Absences: regular starters missing from the published lineup. Last 5: the newest game is on the left.':
+        'Rango Elo: el puesto del equipo en nuestro modelo Elo de esta liga (1 es el mejor). GF y GC: goles a favor y en contra por partido esta temporada; el # debajo es el puesto del equipo en la liga en ataque y en defensa (1 es el mejor). Ausencias: titulares habituales que faltan en la alineación publicada. Últimos 5: el partido más reciente está a la izquierda.',
     'Game analysis': 'Análisis del partido',
     Close: 'Cerrar',
     'High stakes': 'Mucho en juego',
@@ -173,6 +173,9 @@ const SPANISH: Record<string, string> = {
         'Impacto bajo: buenas condiciones para anotar.',
     'Earlier meetings': 'Enfrentamientos anteriores',
     'Last 5 games': 'Últimos 5 partidos',
+    Attack: 'Ataque',
+    Defense: 'Defensa',
+    of: 'de',
     'Against any opponent, this season and the one before.':
         'Contra cualquier rival, esta temporada y la anterior.',
     'No games in the seasons we read.':

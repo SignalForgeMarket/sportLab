@@ -178,3 +178,40 @@ it('lists the last games of one team against anyone', function () {
         ['date' => '2026-10-08', 'home' => false, 'opponent_abbr' => 'NYJ', 'own' => 20, 'opp' => 10, 'result' => 'W'],
     ]);
 });
+
+it('ranks the teams in attack and defense', function () {
+    $g = fn (string $h, string $a, int $hs, int $as) => ['home_id' => $h, 'away_id' => $a, 'home_score' => $hs, 'away_score' => $as];
+    $games = [
+        $g('1', '2', 30, 10), // 1: 30 for, 10 against
+        $g('3', '4', 20, 20),
+        $g('2', '3', 25, 15),
+        $g('4', '1', 10, 20),
+        $g('1', '9', 99, 0), // 9 is not ranked; 1 still counts the game
+    ];
+
+    $units = Form::unitRanks($games, ['1', '2', '3', '4']);
+
+    // For per game: 1 = 149/3, 2 = 35/2, 3 = 35/2, 4 = 30/2.
+    // Against per game: 1 = 30/3, 2 = 45/2, 3 = 45/2, 4 = 40/2.
+    expect($units['teams'])->toBe(4)
+        ->and($units['ranks'])->toBe([
+            '1' => ['offense' => 1, 'defense' => 1],
+            '2' => ['offense' => 2, 'defense' => 3],
+            '3' => ['offense' => 2, 'defense' => 3],
+            '4' => ['offense' => 4, 'defense' => 2],
+        ]);
+});
+
+it('leaves out teams with too few games to rank', function () {
+    $g = fn (string $h, string $a, int $hs, int $as) => ['home_id' => $h, 'away_id' => $a, 'home_score' => $hs, 'away_score' => $as];
+    $games = [
+        $g('1', '2', 10, 0), $g('2', '1', 10, 0), $g('1', '2', 10, 0), $g('2', '1', 10, 0),
+        $g('3', '1', 50, 0), // 3 played once: half the median (4) is 2
+    ];
+
+    $units = Form::unitRanks($games, ['1', '2', '3']);
+
+    expect($units['teams'])->toBe(2)
+        ->and($units['ranks'])->not->toHaveKey('3')
+        ->and(Form::unitRanks([], ['1']))->toBe(['teams' => 0, 'ranks' => []]);
+});
