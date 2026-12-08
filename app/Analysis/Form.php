@@ -180,6 +180,73 @@ final class Form
     }
 
     /**
+     * Each team's place in the league in attack (most points or goals for
+     * per game is #1) and in defense (fewest against per game is #1). Only
+     * the teams of $pool are ranked, and only those with at least half the
+     * median number of games, so an opponent from a lower division with one
+     * game does not top the table. Equal averages share a place.
+     *
+     * @param  iterable<array{home_id: string, away_id: string, home_score: int, away_score: int}>  $games
+     * @param  list<string>  $pool
+     * @return array{teams: int, ranks: array<string, array{offense: int, defense: int}>}
+     */
+    public static function unitRanks(iterable $games, array $pool): array
+    {
+        $in = array_fill_keys($pool, true);
+        $sum = [];
+        foreach ($games as $g) {
+            foreach ([[$g['home_id'], $g['home_score'], $g['away_score']], [$g['away_id'], $g['away_score'], $g['home_score']]] as [$team, $own, $opp]) {
+                $team = (string) $team;
+                if (! isset($in[$team])) {
+                    continue;
+                }
+                $sum[$team] ??= ['games' => 0, 'for' => 0, 'against' => 0];
+                $sum[$team]['games']++;
+                $sum[$team]['for'] += $own;
+                $sum[$team]['against'] += $opp;
+            }
+        }
+        if ($sum === []) {
+            return ['teams' => 0, 'ranks' => []];
+        }
+        $counts = array_column($sum, 'games');
+        sort($counts);
+        $median = $counts[intdiv(count($counts), 2)];
+        $min = (int) ceil($median / 2);
+        $for = [];
+        $against = [];
+        foreach ($sum as $team => $s) {
+            if ($s['games'] < $min) {
+                continue;
+            }
+            $for[$team] = $s['for'] / $s['games'];
+            $against[$team] = $s['against'] / $s['games'];
+        }
+        $place = function (array $values, bool $highFirst): array {
+            $ranks = [];
+            foreach ($values as $team => $value) {
+                $better = 0;
+                foreach ($values as $other) {
+                    if ($highFirst ? $other > $value + 1e-9 : $other < $value - 1e-9) {
+                        $better++;
+                    }
+                }
+                $ranks[(string) $team] = $better + 1;
+            }
+
+            return $ranks;
+        };
+        $offense = $place($for, true);
+        $defense = $place($against, false);
+        $ranks = [];
+        foreach ($offense as $team => $rank) {
+            $ranks[$team] = ['offense' => $rank, 'defense' => $defense[$team]];
+        }
+
+        return ['teams' => count($ranks), 'ranks' => $ranks];
+    }
+
+    /**
      * One team's last games against anyone, newest first, played before
      * $before: the date, home or away, the opponent, the score and the result.
      *

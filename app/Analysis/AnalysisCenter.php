@@ -197,6 +197,8 @@ class AnalysisCenter
             ->get()
             ->keyBy('team_id');
 
+        $units = $teamIds === [] ? ['teams' => 0, 'ranks' => []] : $this->unitRanks($league, $season, $day);
+
         $playing = [];
         foreach ($games as $g) {
             $playing[$g['home']['id']] = $g['away']['id'];
@@ -210,6 +212,7 @@ class AnalysisCenter
             'meta' => $parsed['meta'],
             'history' => $history,
             'ranks' => $ranks,
+            'units' => $units,
             'summaries' => $summaries,
             'charts' => $charts,
             'stakes' => $stakes,
@@ -326,6 +329,38 @@ class AnalysisCenter
                 ->where(fn ($q) => $q->where('home_id', $h)->where('away_id', $a))
                 ->orWhere(fn ($q) => $q->where('home_id', $a)->where('away_id', $h)))
             ->get();
+    }
+
+    /**
+     * Every ranked team's place in attack and defense this season, from the
+     * games played before $day. The teams are the ones our Elo model ranks.
+     *
+     * @return array{teams: int, ranks: array<string, array{offense: int, defense: int}>}
+     */
+    private function unitRanks(League $league, int $season, CarbonImmutable $day): array
+    {
+        $pool = array_values(array_map(
+            fn ($id) => (string) $id,
+            TeamRating::query()
+                ->where('sport', $league->sport)
+                ->whereNotNull('rank')
+                ->pluck('team_id')
+                ->all(),
+        ));
+        $rows = Game::query()
+            ->where('sport', $league->sport)
+            ->where('season', $season)
+            ->where('day', '<', $day->format('Y-m-d'))
+            ->toBase()
+            ->get(['home_id', 'away_id', 'home_score', 'away_score'])
+            ->map(fn (object $g) => [
+                'home_id' => (string) $g->home_id,
+                'away_id' => (string) $g->away_id,
+                'home_score' => (int) $g->home_score,
+                'away_score' => (int) $g->away_score,
+            ]);
+
+        return Form::unitRanks($rows, $pool);
     }
 
     /**
@@ -446,6 +481,9 @@ class AnalysisCenter
             'last_five' => array_map(fn (array $g) => Form::result($g, $tie), array_slice($games, 0, 5)),
             'points_for' => Form::avg(array_column($games, 'own')),
             'points_against' => Form::avg(array_column($games, 'opp')),
+            'offense_rank' => $ctx['units']['ranks'][$side['id']]['offense'] ?? null,
+            'defense_rank' => $ctx['units']['ranks'][$side['id']]['defense'] ?? null,
+            'unit_teams' => isset($ctx['units']['ranks'][$side['id']]) ? $ctx['units']['teams'] : null,
             'rest_days' => $lastDay === null || $kickoff === null ? null : (int) $lastDay->diffInDays($kickoff),
             'last_game' => $last['day'] ?? null,
             'top_injury' => $injuries[0] ?? null,

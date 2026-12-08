@@ -62,6 +62,9 @@ export type Team = {
     last_five: string[];
     points_for: number | null;
     points_against: number | null;
+    offense_rank: number | null;
+    defense_rank: number | null;
+    unit_teams: number | null;
     rest_days: number | null;
     last_game: string | null;
     top_injury: Injury | null;

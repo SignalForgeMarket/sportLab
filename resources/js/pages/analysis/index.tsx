@@ -563,8 +563,8 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                 <p className="text-xs text-slate-500">
                     {t(
                         soccer
-                            ? 'Elo rank: the team’s place in our Elo model for this league (1 is the best). GF and GA: average goals for and against per game this season. Absences: regular starters missing from the published lineup. Last 5: the newest game is on the left.'
-                            : 'Elo rank: the team’s place in our Elo model (1 is the best). PF and PA: average points for and against per game this season. Rest: days since the last game. Last 5: the newest game is on the left.',
+                            ? 'Elo rank: the team’s place in our Elo model for this league (1 is the best). GF and GA: average goals for and against per game this season; the # under them is the team’s place in the league in attack and in defense (1 is the best). Absences: regular starters missing from the published lineup. Last 5: the newest game is on the left.'
+                            : 'Elo rank: the team’s place in our Elo model (1 is the best). PF and PA: average points for and against per game this season; the # under them is the team’s place in the league in attack and in defense (1 is the best). Rest: days since the last game. Last 5: the newest game is on the left.',
                     )}
                 </p>
 
