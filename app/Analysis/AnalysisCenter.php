@@ -78,41 +78,84 @@ class AnalysisCenter
     {
         $ctx = $this->context($league, $day, $espnId);
         foreach ($ctx['games'] as $game) {
-            if ($game['espn_id'] !== $espnId) {
-                continue;
+            if ($game['espn_id'] === $espnId) {
+                return $this->detailOf($ctx, $day, $game);
             }
-            $kickoff = Day::parse($game['start_time']);
-            $away = $this->gamesOf($ctx, $game['away'], $kickoff);
-            $home = $this->gamesOf($ctx, $game['home'], $kickoff);
-            $boxes = $this->boxes->load($league, array_merge(
-                array_column($away, 'event_id'),
-                array_column($home, 'event_id'),
-            ));
-            $soccer = $league->isSoccer();
-
-            return [
-                'sport' => $league->sport,
-                'periods' => $league->periods(),
-                'game' => $this->gameOut($ctx, $game, $boxes),
-                'away_scoring' => Form::scoring($away, false, $league->periods()),
-                'home_scoring' => Form::scoring($home, true, $league->periods()),
-                'away_injuries' => Injuries::addAbsences($this->injuries($ctx, $game, $game['away'], $boxes), $game['away']['id'], $away, $boxes, $soccer),
-                'home_injuries' => Injuries::addAbsences($this->injuries($ctx, $game, $game['home'], $boxes), $game['home']['id'], $home, $boxes, $soccer),
-                'head_to_head' => Form::headToHead(
-                    $this->meetings($league, $game, $day),
-                    $game['away'],
-                    $game['home'],
-                    $kickoff,
-                    $league->historySeasons(),
-                ),
-                'away_recent' => Form::recentGames($this->recent($league, $game['away']['id'], $day, $kickoff), $game['away']['id'], $kickoff, $league->tieLetter()),
-                'home_recent' => Form::recentGames($this->recent($league, $game['home']['id'], $day, $kickoff), $game['home']['id'], $kickoff, $league->tieLetter()),
-                'away_regulars' => $soccer ? Injuries::regulars($game['away']['id'], $away, $boxes) : null,
-                'home_regulars' => $soccer ? Injuries::regulars($game['home']['id'], $home, $boxes) : null,
-            ];
         }
 
         return null;
+    }
+
+    /**
+     * Every game of one day with its full detail (what the Analyze panel
+     * shows), read with one context for the whole day: the export.
+     *
+     * @return array<string, mixed>
+     */
+    public function dayWithDetails(League $league, CarbonImmutable $day): array
+    {
+        $ctx = $this->context($league, $day);
+        $games = [];
+        foreach ($ctx['games'] as $game) {
+            $detail = $this->detailOf($ctx, $day, $game);
+            $games[] = $detail['game'] + [
+                'detail' => array_diff_key($detail, array_flip(['sport', 'periods', 'game'])),
+            ];
+        }
+
+        return [
+            'sport' => $league->sport,
+            'league' => $league->label(),
+            'category' => $league->category(),
+            'periods' => $league->periods(),
+            'date' => $day->format('Y-m-d'),
+            'season_year' => $ctx['meta']['season_year'],
+            'season_type' => $ctx['meta']['season_type'],
+            'week' => $ctx['meta']['week'],
+            'games' => $games,
+        ];
+    }
+
+    /**
+     * The detail of one game of the context.
+     *
+     * @param  array<string, mixed>  $ctx
+     * @param  array<string, mixed>  $game
+     * @return array<string, mixed>
+     */
+    private function detailOf(array $ctx, CarbonImmutable $day, array $game): array
+    {
+        /** @var League $league */
+        $league = $ctx['league'];
+        $kickoff = Day::parse($game['start_time']);
+        $away = $this->gamesOf($ctx, $game['away'], $kickoff);
+        $home = $this->gamesOf($ctx, $game['home'], $kickoff);
+        $boxes = $this->boxes->load($league, array_merge(
+            array_column($away, 'event_id'),
+            array_column($home, 'event_id'),
+        ));
+        $soccer = $league->isSoccer();
+
+        return [
+            'sport' => $league->sport,
+            'periods' => $league->periods(),
+            'game' => $this->gameOut($ctx, $game, $boxes),
+            'away_scoring' => Form::scoring($away, false, $league->periods()),
+            'home_scoring' => Form::scoring($home, true, $league->periods()),
+            'away_injuries' => Injuries::addAbsences($this->injuries($ctx, $game, $game['away'], $boxes), $game['away']['id'], $away, $boxes, $soccer),
+            'home_injuries' => Injuries::addAbsences($this->injuries($ctx, $game, $game['home'], $boxes), $game['home']['id'], $home, $boxes, $soccer),
+            'head_to_head' => Form::headToHead(
+                $this->meetings($league, $game, $day),
+                $game['away'],
+                $game['home'],
+                $kickoff,
+                $league->historySeasons(),
+            ),
+            'away_recent' => Form::recentGames($this->recent($league, $game['away']['id'], $day, $kickoff), $game['away']['id'], $kickoff, $league->tieLetter()),
+            'home_recent' => Form::recentGames($this->recent($league, $game['home']['id'], $day, $kickoff), $game['home']['id'], $kickoff, $league->tieLetter()),
+            'away_regulars' => $soccer ? Injuries::regulars($game['away']['id'], $away, $boxes) : null,
+            'home_regulars' => $soccer ? Injuries::regulars($game['home']['id'], $home, $boxes) : null,
+        ];
     }
 
     public function scoreboardUrl(League $league, CarbonImmutable $day): string

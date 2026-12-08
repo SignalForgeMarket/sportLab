@@ -1,7 +1,14 @@
 import type { LucideIcon } from 'lucide-react';
-import { Dribbble, Goal, Snowflake, Trophy, Users } from 'lucide-react';
+import {
+    Download,
+    Dribbble,
+    Goal,
+    Snowflake,
+    Trophy,
+    Users,
+} from 'lucide-react';
 import { index as users } from '@/routes/admin/users';
-import { sport } from '@/routes/analysis';
+import { exportMethod, sport } from '@/routes/analysis';
 import type { NavItem } from '@/types';
 import { translate } from './i18n';
 import type { Language } from '@/hooks/use-language';
@@ -26,6 +33,11 @@ export function sportNavItems(language: Language): NavItem[] {
 /** The administration pages of the side menu (admins only). */
 export function adminNavItems(language: Language): NavItem[] {
     return [
+        {
+            title: translate(language, 'Export data'),
+            href: exportMethod(),
+            icon: Download,
+        },
         { title: translate(language, 'Users'), href: users(), icon: Users },
     ];
 }
