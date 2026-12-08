@@ -55,13 +55,13 @@ class HistorySync
             foreach ($chunk as $p) {
                 $urls[$p['period']] = $p['url'];
             }
-            $payloads = $this->espn->many($urls);
+            // Each scoreboard is shrunk to its results as soon as it is read.
+            $results = $this->espn->many($urls, fn (array $payload) => Scoreboard::results($payload, $league));
             foreach ($chunk as $p) {
-                $payload = $payloads[$p['period']] ?? null;
-                if ($payload === null) {
+                $games = $results[$p['period']] ?? null;
+                if ($games === null) {
                     continue; // a failed read is tried again next time
                 }
-                $games = Scoreboard::results($payload, $league);
                 $stored += $this->store($league, $p['season'], $games);
                 SyncRow::query()->updateOrCreate(
                     ['sport' => $league->sport, 'period' => $p['period']],

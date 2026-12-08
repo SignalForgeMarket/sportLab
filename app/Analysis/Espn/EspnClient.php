@@ -50,12 +50,17 @@ class EspnClient
 
     /**
      * Many reads at once (a few at a time). The keys of the result are the
-     * keys of $urls.
+     * keys of $urls. $transform (if given) shrinks each payload as soon as it
+     * is decoded, so only the small results are held: a full summary decodes
+     * to several megabytes, and a detail can read dozens of them.
+     *
+     * @template T
      *
      * @param  array<string, string>  $urls
-     * @return array<string, array<array-key, mixed>|null>
+     * @param  (callable(array<array-key, mixed>): T)|null  $transform
+     * @return ($transform is null ? array<string, array<array-key, mixed>|null> : array<string, T|null>)
      */
-    public function many(array $urls): array
+    public function many(array $urls, ?callable $transform = null): array
     {
         $out = [];
         $size = max(1, (int) config('analysis.espn.concurrency', 8));
@@ -78,13 +83,17 @@ class EspnClient
             }
             foreach ($chunk as $key => $url) {
                 $response = $responses[$key] ?? null;
+                unset($responses[$key]);
                 if ($response instanceof Response && $response->status() === 403) {
-                    $out[$key] = $this->get($url);
-
-                    continue;
+                    $payload = $this->get($url);
+                } else {
+                    $payload = $response instanceof Response ? $this->decode($url, $response) : null;
                 }
-                $out[$key] = $response instanceof Response ? $this->decode($url, $response) : null;
+                unset($response);
+                $out[$key] = $payload !== null && $transform !== null ? $transform($payload) : $payload;
+                unset($payload);
             }
+            unset($responses);
         }
 
         return $out;
@@ -111,10 +120,7 @@ class EspnClient
                 $missing[$key] = $url;
             }
         }
-        foreach ($this->many($missing) as $key => $payload) {
-            if ($payload !== null && $transform !== null) {
-                $payload = $transform($payload);
-            }
+        foreach ($this->many($missing, $transform) as $key => $payload) {
             if ($payload !== null) {
                 Cache::put($this->cacheKey($key), $payload, $ttl);
             }
