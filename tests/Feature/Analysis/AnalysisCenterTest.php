@@ -170,6 +170,14 @@ it('reads the detail of one NFL game with absences and meetings', function () {
             'ties' => 0,
             'seasons' => 3,
         ])
+        ->and($response->json('home_recent.0'))->toMatchArray([
+            'date' => '2026-11-29',
+            'home' => true,
+            'opponent_abbr' => 'T2',
+            'own' => 24,
+            'opp' => 20,
+            'result' => 'W',
+        ])
         ->and($response->json('head_to_head.meetings.0'))->toBe([
             'date' => '2026-11-29',
             'home_abbr' => 'BUF',

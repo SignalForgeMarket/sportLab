@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { kickoffText, num, positionLabel, shortDate, useT } from './i18n';
+import {
+    kickoffText,
+    letter,
+    num,
+    positionLabel,
+    shortDate,
+    useT,
+} from './i18n';
 import {
     Card,
     Condition,
@@ -15,7 +22,14 @@ import {
     stakesReason,
     unevenStakes,
 } from './parts';
-import type { Detail, Injury, PeriodLine, Regular, Team } from './types';
+import type {
+    Detail,
+    Injury,
+    PeriodLine,
+    RecentGame,
+    Regular,
+    Team,
+} from './types';
 
 type ScopeKey = 'season' | 'last_five' | 'condition';
 
@@ -262,6 +276,55 @@ function RegularsList({
     );
 }
 
+function RecentList({ team, rows }: { team: Team; rows: RecentGame[] }) {
+    const { t, language } = useT();
+
+    return (
+        <div>
+            <div className="mb-1 flex items-center gap-2 text-sm font-semibold text-slate-200">
+                <Condition home={team.home} />
+                {team.name}
+            </div>
+            {rows.length === 0 ? (
+                <p className="py-1 text-sm text-slate-500">
+                    {t('No games in the seasons we read.')}
+                </p>
+            ) : (
+                <ul className="divide-y divide-slate-800 text-sm tabular-nums">
+                    {rows.map((r) => (
+                        <li
+                            key={`${r.date}-${r.opponent_abbr}`}
+                            className="grid grid-cols-[90px_minmax(0,1fr)_auto_auto] items-center gap-2 py-1.5"
+                        >
+                            <span className="text-slate-400">{r.date}</span>
+                            <span className="truncate text-slate-200">
+                                <span className="text-slate-500">
+                                    {r.home ? t('vs') : '@'}
+                                </span>{' '}
+                                {r.opponent_abbr}
+                            </span>
+                            <span className="text-slate-200">
+                                {r.own} – {r.opp}
+                            </span>
+                            <span
+                                className={`inline-flex h-6 w-6 items-center justify-center rounded-md text-xs font-semibold ${
+                                    r.result === 'W'
+                                        ? 'bg-emerald-950/60 text-emerald-300'
+                                        : r.result === 'L'
+                                          ? 'bg-red-950/60 text-red-300'
+                                          : 'bg-slate-800 text-slate-300'
+                                }`}
+                            >
+                                {letter(r.result, language)}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
 export function DetailPanel({
     detail,
     category,
@@ -491,6 +554,23 @@ export function DetailPanel({
                             )}
                         </Card>
                     )}
+                    <Card title={t('Last 5 games')}>
+                        <p className="mb-3 text-xs text-slate-500">
+                            {t(
+                                'Against any opponent, this season and the one before.',
+                            )}
+                        </p>
+                        <div className="flex flex-col gap-3">
+                            <RecentList
+                                team={g.away}
+                                rows={detail.away_recent}
+                            />
+                            <RecentList
+                                team={g.home}
+                                rows={detail.home_recent}
+                            />
+                        </div>
+                    </Card>
                     <Card title={t('Earlier meetings')}>
                         <p className="mb-2 text-sm text-slate-200">
                             {g.away.abbr} {h2h.away_wins} – {h2h.home_wins}{' '}

@@ -172,6 +172,12 @@ const SPANISH: Record<string, string> = {
     'Low impact: good conditions to score.':
         'Impacto bajo: buenas condiciones para anotar.',
     'Earlier meetings': 'Enfrentamientos anteriores',
+    'Last 5 games': 'Últimos 5 partidos',
+    'Against any opponent, this season and the one before.':
+        'Contra cualquier rival, esta temporada y la anterior.',
+    'No games in the seasons we read.':
+        'No hay partidos en las temporadas leídas.',
+    vs: 'vs',
     'Ties:': 'Empates:',
     'Draws:': 'Empates:',
     'Seasons read:': 'Temporadas leídas:',

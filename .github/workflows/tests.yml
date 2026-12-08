@@ -31,8 +31,28 @@ jobs:
         with:
           node-version: '22'
 
+      # The app runs on Postgres, but CI has no database server: migrate on a
+      # SQLite file instead (the tests themselves use SQLite in memory).
       - name: Setup Application
-        run: composer setup
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
+        run: |
+          composer install --no-interaction --no-progress
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+          php artisan migrate --force
+
+      # The repository locks its JavaScript dependencies with npm
+      # (package-lock.json), so CI installs and runs them with npm.
+      - name: Build Frontend
+        run: |
+          npm ci
+          npm run build
 
       - name: Run CI Checks
-        run: composer ci:check
+        run: |
+          npm run check
+          npm run types:check
+          composer test

@@ -44,11 +44,11 @@ class BoxStore
                 $urls[$id] = $this->espn->site("{$league->sport}/summary?event={$id}");
             }
         }
-        foreach ($this->espn->many($urls) as $id => $payload) {
-            if ($payload === null) {
+        // Each summary is shrunk to its box as soon as it is read.
+        foreach ($this->espn->many($urls, [Injuries::class, 'box']) as $id => $box) {
+            if ($box === null) {
                 continue;
             }
-            $box = Injuries::box($payload);
             EspnBox::query()->updateOrCreate(
                 ['sport' => $league->sport, 'event_id' => (string) $id],
                 $box,

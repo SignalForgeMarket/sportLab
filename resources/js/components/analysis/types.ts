@@ -122,6 +122,15 @@ export type Meeting = {
     winner_abbr: string | null;
 };
 
+export type RecentGame = {
+    date: string;
+    home: boolean;
+    opponent_abbr: string;
+    own: number;
+    opp: number;
+    result: string;
+};
+
 export type Regular = {
     athlete_id: string;
     name: string;
@@ -146,6 +155,8 @@ export type Detail = {
         seasons: number;
         meetings: Meeting[];
     };
+    away_recent: RecentGame[];
+    home_recent: RecentGame[];
     away_regulars: Regular[] | null;
     home_regulars: Regular[] | null;
 };

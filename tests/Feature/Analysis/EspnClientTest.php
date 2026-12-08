@@ -70,6 +70,29 @@ it('reads many urls in chunks, keeping the keys', function () {
     expect($out)->toBe(['a' => ['n' => 1], 'b' => ['n' => 2], 'c' => null, 'd' => ['n' => 4], 'e' => null]);
 });
 
+it('shrinks each payload as it is read, failures included', function () {
+    config(['analysis.espn.concurrency' => 2]);
+    Http::fake([
+        F::SITE.'/one' => Http::response(['n' => 1, 'big' => str_repeat('x', 1000)]),
+        F::SITE.'/two' => Http::response('x', 500),
+        F::SITE.'/three' => Http::response('nope', 403),
+        F::FALLBACK.'/three' => Http::response(['n' => 3, 'big' => 'y']),
+    ]);
+    $calls = 0;
+
+    $out = (new EspnClient)->many(
+        ['a' => F::SITE.'/one', 'b' => F::SITE.'/two', 'c' => F::SITE.'/three'],
+        function (array $payload) use (&$calls) {
+            $calls++;
+
+            return $payload['n'] * 10;
+        },
+    );
+
+    expect($out)->toBe(['a' => 10, 'b' => null, 'c' => 30])
+        ->and($calls)->toBe(2);
+});
+
 it('gives null for every url of a request that fails inside the pool', function () {
     Http::fake(fn () => throw new RuntimeException('pool broke'));
 
