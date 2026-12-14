@@ -1,16 +1,16 @@
-// Favorites: the games any user starred on one day, in every league, with who
-// starred each one. Every user sees the same list; the star of this page adds
+// Favorites: the games any user starred on one day, in every league, as cards
+// with the bet of each user; the rest of the game is behind "See details". Every user sees the same list; the star of this page adds
 // or removes only the signed-in user's own favorite. Backed by
 // GET /analysis/favorites/games (app/Analysis/Favorites.php).
 
 import { Head, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
 import { BetsDialog } from '@/components/analysis/bets-dialog';
+import { FavoriteCard } from '@/components/analysis/favorite-card';
+import { FavoriteDetails } from '@/components/analysis/favorite-details';
 import { GameDialog } from '@/components/analysis/game-dialog';
 import {
     DayPicker,
-    GameCard,
-    GameTable,
     LanguageSwitch,
     storeDay,
     storedDay,
@@ -36,6 +36,7 @@ export default function FavoritesPage({ today }: { today: string }) {
     const [data, setData] = useState<FavoritesDay | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<Selected | null>(null);
+    const [detailed, setDetailed] = useState<Selected | null>(null);
     const [betting, setBetting] = useState<Selected | null>(null);
 
     useEffect(() => {
@@ -62,6 +63,7 @@ export default function FavoritesPage({ today }: { today: string }) {
     }, [day]);
 
     const closePanel = useCallback(() => setSelected(null), []);
+    const closeDetails = useCallback(() => setDetailed(null), []);
     const closeBets = useCallback(() => setBetting(null), []);
 
     const pickDay = (next: string) => {
@@ -71,6 +73,7 @@ export default function FavoritesPage({ today }: { today: string }) {
             setData(null);
             setError(null);
             closePanel();
+            closeDetails();
             closeBets();
         }
     };
@@ -116,16 +119,22 @@ export default function FavoritesPage({ today }: { today: string }) {
         };
     };
 
-    const openBets = (league: Day, game: Game) =>
-        setBetting({
-            sport: league.sport,
-            category: league.category,
-            espnId: game.espn_id,
-        });
+    const keyOf = (league: Day, game: Game): Selected => ({
+        sport: league.sport,
+        category: league.category,
+        espnId: game.espn_id,
+    });
 
-    const bettingGame = data?.leagues
-        .find((league) => league.sport === betting?.sport)
-        ?.games.find((g) => g.espn_id === betting?.espnId);
+    const openBets = (league: Day, game: Game) =>
+        setBetting(keyOf(league, game));
+
+    const find = (key: Selected | null) =>
+        data?.leagues
+            .find((league) => league.sport === key?.sport)
+            ?.games.find((g) => g.espn_id === key?.espnId);
+
+    const bettingGame = find(betting);
+    const detailedGame = find(detailed);
 
     // A game that loses its last star stays on the page until the next read,
     // so a star removed by mistake can be put back.
@@ -212,35 +221,25 @@ export default function FavoritesPage({ today }: { today: string }) {
                     </p>
                 ) : null}
 
-                {data?.leagues.map((league) => (
-                    <section key={league.sport}>
-                        <h2 className="mb-2 text-sm font-semibold text-slate-200">
-                            {league.league}
-                        </h2>
-                        <GameTable soccer={league.category === 'soccer'}>
-                            {league.games.map((g) => (
-                                <GameCard
-                                    key={g.espn_id}
+                {data && data.leagues.length > 0 ? (
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,340px),1fr))] gap-4">
+                        {data.leagues.flatMap((league) =>
+                            league.games.map((g) => (
+                                <FavoriteCard
+                                    key={`${league.sport}:${g.espn_id}`}
                                     game={g}
-                                    selected={
-                                        selected?.sport === league.sport &&
-                                        selected.espnId === g.espn_id
-                                    }
-                                    marked={g.marked === true}
-                                    onAnalyze={() =>
-                                        setSelected({
-                                            sport: league.sport,
-                                            category: league.category,
-                                            espnId: g.espn_id,
-                                        })
+                                    league={league.league}
+                                    userId={auth.user.id}
+                                    onDetails={() =>
+                                        setDetailed(keyOf(league, g))
                                     }
                                     onToggle={() => toggle(league, g)}
                                     onBets={() => openBets(league, g)}
                                 />
-                            ))}
-                        </GameTable>
-                    </section>
-                ))}
+                            )),
+                        )}
+                    </div>
+                ) : null}
 
                 {data && data.unavailable > 0 ? (
                     <p className="text-sm text-amber-300">
@@ -262,6 +261,18 @@ export default function FavoritesPage({ today }: { today: string }) {
                             setStar(betting.sport, betting.espnId, true, bet)
                         }
                         onClose={closeBets}
+                    />
+                ) : null}
+                {detailed && detailedGame ? (
+                    <FavoriteDetails
+                        game={detailedGame}
+                        soccer={detailed.category === 'soccer'}
+                        userId={auth.user.id}
+                        onAnalyze={() => {
+                            setSelected(detailed);
+                            closeDetails();
+                        }}
+                        onClose={closeDetails}
                     />
                 ) : null}
                 {selected ? (

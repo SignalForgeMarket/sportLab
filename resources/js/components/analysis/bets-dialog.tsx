@@ -29,7 +29,7 @@ const STATUS_TEXT: Record<Exclude<GameBets['status'], 'ok'>, string> = {
     unavailable: 'Kalshi did not answer. Try again in a moment.',
 };
 
-const cents = (price: number) => `${Number(price.toFixed(2))}¢`;
+export const cents = (price: number) => `${Number(price.toFixed(2))}¢`;
 
 export function ChosenBetText({ bet }: { bet: ChosenBet }) {
     const { t } = useT();

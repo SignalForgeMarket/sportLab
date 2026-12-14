@@ -1,5 +1,5 @@
-// The pieces the sport pages and the Favorites page share: the day picker, the
-// language switch, and the list of games.
+// The list of games of the sport pages, and the day picker and language switch
+// they share with the Favorites page.
 
 import type { ReactNode } from 'react';
 import type { Language } from '@/hooks/use-language';
@@ -220,31 +220,12 @@ export function GameCard({
                     ) : null}
                 </span>
             </div>
-            {marked && g.bet && !g.favorited_by ? (
+            {marked && g.bet ? (
                 <div className="border-b border-slate-800 px-4 py-1.5 text-xs text-slate-400">
                     {t('Your bet:')}{' '}
                     <span className="font-medium text-amber-300">
                         <ChosenBetText bet={g.bet} />
                     </span>
-                </div>
-            ) : null}
-            {g.favorited_by?.length ? (
-                <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800 px-4 py-1.5 text-xs text-slate-400">
-                    <span>★ {t('Favorite of')}</span>
-                    {g.favorited_by.map((fan) => (
-                        <span
-                            key={fan.id}
-                            className="rounded-md bg-amber-950/50 px-2 py-0.5 font-medium text-amber-300"
-                        >
-                            {fan.name}
-                            {fan.bet ? (
-                                <>
-                                    {' → '}
-                                    <ChosenBetText bet={fan.bet} />
-                                </>
-                            ) : null}
-                        </span>
-                    ))}
                 </div>
             ) : null}
             <TeamRow team={g.away} opponent={g.home} />

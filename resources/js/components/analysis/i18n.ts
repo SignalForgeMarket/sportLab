@@ -68,7 +68,21 @@ const SPANISH: Record<string, string> = {
     '☆ Favorite': '☆ Favorito',
     Dashboard: 'Panel',
     Favorites: 'Favoritos',
-    'Favorite of': 'Favorito de',
+    'My favorite': 'Mi favorito',
+    'Add my favorite': 'Marcar como mi favorito',
+    'Remove my favorite': 'Quitar mi favorito',
+    'No bet chosen': 'Sin apuesta elegida',
+    'full game': 'partido completo',
+    Change: 'Cambiar',
+    'See details': 'Ver detalles',
+    'Game details': 'Detalles del partido',
+    'Full analysis': 'Análisis completo',
+    'when chosen': 'al elegirla',
+    'Points for': 'Puntos a favor',
+    'Points against': 'Puntos en contra',
+    'Goals for': 'Goles a favor',
+    'Goals against': 'Goles en contra',
+    Difference: 'Diferencia',
     'The games any user starred, in every league. Everyone sees this list; each user adds and removes only their own star.':
         'Los partidos que cualquier usuario marcó como favoritos, de todas las ligas. Todos ven esta lista; cada usuario pone y quita solo su propia estrella.',
     'Days with favorites:': 'Días con favoritos:',
@@ -501,6 +515,29 @@ export function kickoffText(
         weekday: 'short',
         day: 'numeric',
         month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
+
+/** Only the time of kickoffText: for lists that already show one day. */
+export function kickoffTime(
+    game: { state: string; start_time: string | null },
+    language: Language,
+): string {
+    const when = game.start_time ? new Date(game.start_time) : null;
+
+    if (
+        game.state === 'in' ||
+        game.state === 'post' ||
+        !when ||
+        Number.isNaN(when.getTime())
+    ) {
+        return kickoffText(game, language);
+    }
+
+    return when.toLocaleTimeString(locale(language), {
+        timeZone: 'America/New_York',
         hour: 'numeric',
         minute: '2-digit',
     });
