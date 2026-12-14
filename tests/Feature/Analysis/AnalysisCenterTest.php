@@ -322,6 +322,27 @@ it('reads an empty day without standings', function () {
     Http::assertSentCount(1);
 });
 
+it('keeps only the games of the day when ESPN sends every bowl', function () {
+    $bowls = F::scoreboard([
+        F::event('901', '2026-12-15T22:30Z', F::competitor('1', 'TLSA', 'home'), F::competitor('2', 'KENN', 'away')),
+        // 21:00 Eastern on the 15th, already the 16th in UTC.
+        F::event('902', '2026-12-16T02:00Z', F::competitor('3', 'UNT', 'home'), F::competitor('4', 'BUFF', 'away')),
+        F::event('903', '2026-12-17T00:30Z', F::competitor('5', 'FRES', 'home'), F::competitor('6', 'USA', 'away')),
+    ], 2026, 3, 1);
+    Http::fake([
+        F::SITE.'/football/college-football/scoreboard*' => Http::response($bowls),
+        '*' => Http::response('x', 500),
+    ]);
+    $ids = fn (string $day) => $this->getJson("/analysis/games?sport=football/college-football&day={$day}")
+        ->assertOk()
+        ->json('games.*.espn_id');
+
+    expect($ids('2026-12-14'))->toBe([])
+        ->and($ids('2026-12-15'))->toBe(['901', '902'])
+        ->and($ids('2026-12-16'))->toBe(['903']);
+    $this->getJson('/analysis/games/903?sport=football/college-football&day=2026-12-14')->assertNotFound();
+});
+
 /**
  * Premier League, 2026-12-06: MUN at ARS (ARS lineup out, one regular
  * missing; MUN no lineup yet) and LIV at CHE (CHE lineup out, no history).

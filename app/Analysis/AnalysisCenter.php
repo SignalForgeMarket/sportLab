@@ -202,7 +202,12 @@ class AnalysisCenter
             (int) $ttl['scoreboard'],
         );
         $parsed = Scoreboard::games($payload);
-        $games = $parsed['games'];
+        // ESPN answers any college football day with every bowl of the
+        // postseason: keep only the games played on the day asked for.
+        $games = array_values(array_filter(
+            $parsed['games'],
+            fn (array $g) => Day::iso(Day::parse($g['start_time'])) === $day->format('Y-m-d'),
+        ));
         $teamIds = [];
         foreach ($games as $g) {
             $teamIds[] = $g['home']['id'];

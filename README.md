@@ -116,6 +116,14 @@ php artisan analysis:sync football/nfl soccer/eng.1 --now
 
 Without `--now` it queues one job per league.
 
+College football favorites starred before the list was filtered by day can
+hold the wrong day. Correct them once, from the date ESPN gives each game:
+
+```bash
+php artisan analysis:fix-favorite-days --dry-run # only show the changes
+php artisan analysis:fix-favorite-days
+```
+
 ## Laravel Cloud
 
 1. Create the application from this repository and attach a **PostgreSQL**
