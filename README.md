@@ -65,7 +65,10 @@ games + team_ratings + espn_boxes ───────────────�
   are cached in the database cache (scoreboard 2 min, summaries 15 min,
   standings and stakes 10 min, depth charts 6 h) and fail open: a failed read
   shows less data, never an error page.
-- Marks (★) are kept per user in the `game_marks` table.
+- Favorites (★) are kept per user, with the day of the game, in the
+  `game_marks` table. Each user adds and removes only their own star; the
+  **Favorites** page (`app/Analysis/Favorites.php`) shows everyone the games
+  any user starred, of every league, with the names of who starred them.
 
 ## Access
 
@@ -82,7 +85,8 @@ php artisan analysis:admin someone@example.com --revoke  # remove it
 
 - English and Spanish (the **EN / ES** switch on the page; kept in the
   browser).
-- Dark and light theme (the starter kit's Appearance setting). The page keeps
+- Light theme by default; each user can pick dark or system in the starter
+  kit's Appearance setting (kept in the browser). The page keeps
   the original dark palette and remaps it for the light theme in
   `resources/css/app.css` (`.analysis-center`).
 

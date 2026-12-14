@@ -33,7 +33,11 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useInitials } from '@/hooks/use-initials';
 import { cn, toUrl } from '@/lib/utils';
 import { useT } from '@/components/analysis/i18n';
-import { adminNavItems, sportNavItems } from '@/components/analysis/sports';
+import {
+    adminNavItems,
+    favoritesNavItem,
+    sportNavItems,
+} from '@/components/analysis/sports';
 import { analysis } from '@/routes';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
@@ -52,6 +56,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
     const getInitials = useInitials();
     const { language } = useT();
     const mainNavItems = [
+        favoritesNavItem(language),
         ...sportNavItems(language),
         ...(auth.isAdmin ? adminNavItems(language) : []),
     ];

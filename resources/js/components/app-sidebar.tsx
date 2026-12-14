@@ -13,7 +13,11 @@ import {
 } from '@/components/ui/sidebar';
 import { analysis } from '@/routes';
 import { useT } from '@/components/analysis/i18n';
-import { adminNavItems, sportNavItems } from '@/components/analysis/sports';
+import {
+    adminNavItems,
+    favoritesNavItem,
+    sportNavItems,
+} from '@/components/analysis/sports';
 
 export function AppSidebar() {
     const { t, language } = useT();
@@ -34,6 +38,10 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
+                <NavMain
+                    items={[favoritesNavItem(language)]}
+                    label={t('Dashboard')}
+                />
                 <NavMain items={sportNavItems(language)} label={t('Sports')} />
                 {auth.isAdmin && (
                     <NavMain

@@ -4,11 +4,12 @@ import {
     Dribbble,
     Goal,
     Snowflake,
+    Star,
     Trophy,
     Users,
 } from 'lucide-react';
 import { index as users } from '@/routes/admin/users';
-import { exportMethod, sport } from '@/routes/analysis';
+import { exportMethod, favorites, sport } from '@/routes/analysis';
 import type { NavItem } from '@/types';
 import { translate } from './i18n';
 import type { Language } from '@/hooks/use-language';
@@ -28,6 +29,15 @@ export function sportNavItems(language: Language): NavItem[] {
         href: sport(item.category),
         icon: item.icon,
     }));
+}
+
+/** The shared favorites of every sport. */
+export function favoritesNavItem(language: Language): NavItem {
+    return {
+        title: translate(language, 'Favorites'),
+        href: favorites(),
+        icon: Star,
+    };
 }
 
 /** The administration pages of the side menu (admins only). */

@@ -6,27 +6,22 @@
 
 import { Head } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { DetailPanel } from '@/components/analysis/detail-panel';
+import { GameDialog } from '@/components/analysis/game-dialog';
 import {
-    kickoffText,
-    shiftDay,
-    shortDate,
-    useT,
-} from '@/components/analysis/i18n';
-import {
-    COLS,
-    TeamRow,
-    WeatherChip,
-    streakLength,
-    unevenStakes,
-} from '@/components/analysis/parts';
-import type { Day, Detail, Game, LeagueTab } from '@/components/analysis/types';
-import type { Language } from '@/hooks/use-language';
-import { useLanguage } from '@/hooks/use-language';
+    DayPicker,
+    GameCard,
+    GameTable,
+    LanguageSwitch,
+    storeDay,
+    storedDay,
+} from '@/components/analysis/game-list';
+import { useT } from '@/components/analysis/i18n';
+import { streakLength, unevenStakes } from '@/components/analysis/parts';
+import type { Day, Game, LeagueTab } from '@/components/analysis/types';
 import { HttpError, requestJson } from '@/lib/http';
 import { SPORTS } from '@/components/analysis/sports';
 import { analysis } from '@/routes';
-import { games as gamesRoute, show as showRoute } from '@/routes/analysis';
+import { games as gamesRoute } from '@/routes/analysis';
 import marksRoute from '@/routes/analysis/marks';
 
 type SortKey = 'time' | 'rank_gap' | 'streak' | 'rest';
@@ -36,21 +31,13 @@ const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
     SPORTS.map((item) => [item.category, item.title]),
 );
 
-// The last league picked in each sport (local storage) and the day picked in
-// this browser tab (session storage), so moving between sports keeps both.
+// The last league picked in each sport (local storage).
 const leagueKey = (category: string) => `analysis_league_${category}`;
-const DAY_KEY = 'analysis_day';
 
 function storedLeague(category: string, leagues: LeagueTab[]): string | null {
     const value = window.localStorage.getItem(leagueKey(category));
 
     return leagues.some((l) => l.sport === value) ? value : null;
-}
-
-function storedDay(): string | null {
-    const value = window.sessionStorage.getItem(DAY_KEY);
-
-    return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
 }
 
 // A category with more leagues than this picks its league from a list.
@@ -63,35 +50,6 @@ type Props = {
     today: string;
 };
 
-function LanguageSwitch() {
-    const { language, setLanguage } = useLanguage();
-    const { t } = useT();
-
-    return (
-        <div
-            role="group"
-            aria-label={t('Language')}
-            className="flex overflow-hidden rounded-lg border border-slate-700 text-xs"
-        >
-            {(['en', 'es'] as Language[]).map((code) => (
-                <button
-                    key={code}
-                    type="button"
-                    aria-pressed={language === code}
-                    onClick={() => setLanguage(code)}
-                    className={`px-2 py-1 font-semibold uppercase ${
-                        language === code
-                            ? 'bg-emerald-600 text-white'
-                            : 'text-slate-300'
-                    }`}
-                >
-                    {code}
-                </button>
-            ))}
-        </div>
-    );
-}
-
 // Each sport is its own page. A new key gives a fresh state when the side
 // menu moves from one sport to another (Inertia keeps the same component).
 export default function AnalysisCenter(props: Props) {
@@ -99,7 +57,7 @@ export default function AnalysisCenter(props: Props) {
 }
 
 function SportPage({ category, leagues, defaultSport, today }: Props) {
-    const { t, language } = useT();
+    const { t } = useT();
     const [sport, setSport] = useState(
         () => storedLeague(category, leagues) ?? defaultSport,
     );
@@ -107,8 +65,6 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
     const [data, setData] = useState<Day | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
-    const [detail, setDetail] = useState<Detail | null>(null);
-    const [detailError, setDetailError] = useState<string | null>(null);
     const [marks, setMarks] = useState<string[]>([]);
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState<SortKey>('time');
@@ -145,49 +101,7 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
         };
     }, [sport, day]);
 
-    useEffect(() => {
-        if (!selected) {
-            return;
-        }
-
-        let live = true;
-        requestJson<Detail>(showRoute.url(selected, { query: { sport, day } }))
-            .then((body) => {
-                if (live) {
-                    setDetail(body);
-                }
-            })
-            .catch(() => {
-                if (live) {
-                    setDetailError('Failed to load the game.');
-                }
-            });
-
-        return () => {
-            live = false;
-        };
-    }, [selected, sport, day]);
-
-    const closePanel = useCallback(() => {
-        setSelected(null);
-        setDetail(null);
-        setDetailError(null);
-    }, []);
-
-    useEffect(() => {
-        if (!selected) {
-            return;
-        }
-
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
-                closePanel();
-            }
-        };
-        window.addEventListener('keydown', onKey);
-
-        return () => window.removeEventListener('keydown', onKey);
-    }, [selected, closePanel]);
+    const closePanel = useCallback(() => setSelected(null), []);
 
     const reset = () => {
         setData(null);
@@ -205,16 +119,10 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
 
     const pickDay = (next: string) => {
         if (next && next !== day) {
-            window.sessionStorage.setItem(DAY_KEY, next);
+            storeDay(next);
             setDay(next);
             reset();
         }
-    };
-
-    const openPanel = (espnId: string) => {
-        setDetail(null);
-        setDetailError(null);
-        setSelected(espnId);
     };
 
     const toggleMark = (espnId: string) => {
@@ -227,14 +135,16 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
         requestJson(
             marked ? marksRoute.destroy.url() : marksRoute.store.url(),
             marked ? 'delete' : 'post',
-            { sport, espn_id: espnId },
+            marked
+                ? { sport, espn_id: espnId }
+                : { sport, espn_id: espnId, day },
         ).catch(() => {
             setMarks((current) =>
                 marked
                     ? [...current, espnId]
                     : current.filter((id) => id !== espnId),
             );
-            setError('Failed to save the mark.');
+            setError('Failed to save the favorite.');
         });
     };
 
@@ -322,52 +232,7 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
-                        <button
-                            type="button"
-                            aria-label={t('Previous day')}
-                            onClick={() => pickDay(shiftDay(day, -1))}
-                            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1"
-                        >
-                            ‹
-                        </button>
-                        <input
-                            type="date"
-                            aria-label={t('Day')}
-                            value={day}
-                            onChange={(event) => pickDay(event.target.value)}
-                            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-slate-100"
-                        />
-                        <button
-                            type="button"
-                            aria-label={t('Next day')}
-                            onClick={() => pickDay(shiftDay(day, 1))}
-                            className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1"
-                        >
-                            ›
-                        </button>
-                        {[0, 1, 2].map((offset) => {
-                            const value = shiftDay(today, offset);
-
-                            return (
-                                <button
-                                    key={offset}
-                                    type="button"
-                                    aria-pressed={day === value}
-                                    onClick={() => pickDay(value)}
-                                    className={`rounded-lg border px-2 py-1 ${
-                                        day === value
-                                            ? 'border-emerald-500 bg-emerald-600 font-semibold text-white'
-                                            : 'border-slate-700 text-slate-300'
-                                    }`}
-                                >
-                                    {offset === 0
-                                        ? t('Today')
-                                        : offset === 1
-                                          ? t('Tomorrow')
-                                          : shortDate(value, language)}
-                                </button>
-                            );
-                        })}
+                        <DayPicker day={day} today={today} onPick={pickDay} />
                         <LanguageSwitch />
                     </div>
                 </div>
@@ -431,7 +296,7 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                         className={control}
                     >
                         <option value="all">{t('All games')}</option>
-                        <option value="marked">{t('Marked only')}</option>
+                        <option value="marked">{t('My favorites')}</option>
                         <option value="injuries">
                             {t(
                                 soccer
@@ -465,100 +330,18 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                 ) : null}
 
                 {games.length > 0 ? (
-                    <div className="overflow-x-auto">
-                        <div className="min-w-[880px]">
-                            <div
-                                className={`${COLS} px-4 pb-1 text-[11px] tracking-wide text-slate-500 uppercase`}
-                            >
-                                <div>{t('Condition')}</div>
-                                <div>{t('Team')}</div>
-                                <div>{t('At stake')}</div>
-                                <div>{t('Elo rank')}</div>
-                                <div>{t('Record')}</div>
-                                <div>{t('Home / road')}</div>
-                                <div>{t('Streak')}</div>
-                                <div>{t('Last 5')}</div>
-                                <div>{t(soccer ? 'GF' : 'PF')}</div>
-                                <div>{t(soccer ? 'GA' : 'PA')}</div>
-                                <div>{t('Diff.')}</div>
-                                <div>{t(soccer ? 'Absences' : 'Injuries')}</div>
-                                <div>{t('Rest')}</div>
-                            </div>
-                            {games.map((g) => {
-                                const marked = marks.includes(g.espn_id);
-                                const uneven = unevenStakes(g);
-
-                                return (
-                                    <div
-                                        key={g.espn_id}
-                                        className={`mb-2 overflow-hidden rounded-xl bg-slate-900/60 ${
-                                            selected === g.espn_id
-                                                ? 'border-2 border-emerald-500'
-                                                : 'border border-slate-800'
-                                        }`}
-                                    >
-                                        <div className="flex flex-wrap items-center gap-2 bg-slate-950/60 px-4 py-1.5 text-xs text-slate-400">
-                                            <span>
-                                                {kickoffText(g, language)}
-                                            </span>
-                                            {g.broadcast ? (
-                                                <span>· {g.broadcast}</span>
-                                            ) : null}
-                                            {g.venue ? (
-                                                <span>· {g.venue}</span>
-                                            ) : null}
-                                            <WeatherChip weather={g.weather} />
-                                            {uneven ? (
-                                                <span className="rounded-md bg-red-950/50 px-2 py-0.5 font-semibold text-red-300">
-                                                    ⚠ {t('Uneven stakes:')}{' '}
-                                                    {uneven.abbr}{' '}
-                                                    {t('needs it more')}
-                                                </span>
-                                            ) : null}
-                                            <span className="ml-auto flex items-center gap-2">
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        openPanel(g.espn_id)
-                                                    }
-                                                    className="rounded-md border border-emerald-700 bg-emerald-600 px-2 py-0.5 font-semibold text-white hover:bg-emerald-500"
-                                                >
-                                                    {t('Analyze')}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    aria-pressed={marked}
-                                                    onClick={() =>
-                                                        toggleMark(g.espn_id)
-                                                    }
-                                                    className={`rounded-md border px-2 py-0.5 ${
-                                                        marked
-                                                            ? 'border-emerald-700 bg-emerald-950/50 text-emerald-300'
-                                                            : 'border-slate-700 text-slate-300'
-                                                    }`}
-                                                >
-                                                    {t(
-                                                        marked
-                                                            ? '★ Marked'
-                                                            : '☆ Mark',
-                                                    )}
-                                                </button>
-                                            </span>
-                                        </div>
-                                        <TeamRow
-                                            team={g.away}
-                                            opponent={g.home}
-                                        />
-                                        <div className="border-t border-slate-800" />
-                                        <TeamRow
-                                            team={g.home}
-                                            opponent={g.away}
-                                        />
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
+                    <GameTable soccer={soccer}>
+                        {games.map((g) => (
+                            <GameCard
+                                key={g.espn_id}
+                                game={g}
+                                selected={selected === g.espn_id}
+                                marked={marks.includes(g.espn_id)}
+                                onAnalyze={() => setSelected(g.espn_id)}
+                                onToggle={() => toggleMark(g.espn_id)}
+                            />
+                        ))}
+                    </GameTable>
                 ) : null}
                 <p className="text-xs text-slate-500">
                     {t(
@@ -569,50 +352,14 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                 </p>
 
                 {selected ? (
-                    <>
-                        <div
-                            aria-hidden="true"
-                            onClick={closePanel}
-                            className="fixed inset-0 z-40 bg-black/60"
-                        />
-                        <aside
-                            role="dialog"
-                            aria-modal="true"
-                            aria-label={t('Game analysis')}
-                            className="fixed top-1/2 left-1/2 z-50 max-h-[92vh] w-[96vw] max-w-[1400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-slate-800 bg-slate-950 p-5 shadow-2xl"
-                        >
-                            <div className="mb-3 flex items-center justify-between">
-                                <h2 className="text-sm font-semibold text-slate-200">
-                                    {t('Game analysis')}
-                                </h2>
-                                <button
-                                    type="button"
-                                    aria-label={t('Close')}
-                                    onClick={closePanel}
-                                    className="rounded-md border border-slate-700 px-2 py-0.5 text-slate-300 hover:bg-slate-800"
-                                >
-                                    ✕
-                                </button>
-                            </div>
-                            {detailError ? (
-                                <div className="rounded-xl border border-red-900/40 bg-red-950/30 p-4 text-sm text-red-300">
-                                    {t(detailError)}
-                                </div>
-                            ) : null}
-                            {!detail && !detailError ? (
-                                <p className="text-sm text-slate-400">
-                                    {t('Loading the game.')}
-                                </p>
-                            ) : null}
-                            {detail ? (
-                                <DetailPanel
-                                    key={detail.game.espn_id}
-                                    detail={detail}
-                                    category={category}
-                                />
-                            ) : null}
-                        </aside>
-                    </>
+                    <GameDialog
+                        key={selected}
+                        sport={sport}
+                        category={category}
+                        day={day}
+                        espnId={selected}
+                        onClose={closePanel}
+                    />
                 ) : null}
             </div>
         </>
