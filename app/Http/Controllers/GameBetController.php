@@ -82,7 +82,7 @@ class GameBetController extends Controller
     }
 
     /**
-     * @return array{sport: string, espn_id: string, day: string, bets: array{status: string, url: ?string, partial: bool, groups: list<array{ticker: string, title: string, bets: list<array{ticker: string, title: string, label: string, team: 'home'|'away'|null, yes: ?float, no: ?float}>}>}}
+     * @return array{sport: string, espn_id: string, day: string, bets: array{status: string, url: ?string, partial: bool, groups: list<array{ticker: string, title: string, bets: list<array{ticker: string, title: string, label: string, team: 'home'|'away'|null, yes: ?float, no: ?float, volume: ?float}>}>}}
      */
     private function read(Request $request): array
     {

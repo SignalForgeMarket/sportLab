@@ -12,7 +12,7 @@ use Throwable;
  * Every open Kalshi bet of one game: the winner, the spreads, the totals, the
  * periods, the players… in groups, with the price of each side.
  *
- * @phpstan-type Bet array{ticker: string, title: string, label: string, team: 'home'|'away'|null, yes: ?float, no: ?float}
+ * @phpstan-type Bet array{ticker: string, title: string, label: string, team: 'home'|'away'|null, yes: ?float, no: ?float, volume: ?float}
  * @phpstan-type Group array{ticker: string, title: string, bets: list<Bet>}
  * @phpstan-type Found array{ticker: string, home_first: bool, related: list<string>}
  */
@@ -23,6 +23,15 @@ class GameBets
 
     /** The groups shown first, by the end of their series. */
     private const FIRST = ['GAME', 'SPREAD', 'TOTAL', 'TEAMTOTAL', 'BTTS'];
+
+    /**
+     * The bets our data can say something about, by the end of their series:
+     * the full game and its first part (half, or period in hockey).
+     */
+    private const MAIN = [...self::FIRST, '1H', '1HSPREAD', '1HTOTAL', '1P', '1PSPREAD', '1PTOTAL'];
+
+    /** Reads sent at the same time when many games are read. */
+    private const POOL = 5;
 
     public function __construct(private readonly KalshiClient $kalshi) {}
 
@@ -36,8 +45,8 @@ class GameBets
      */
     public function forGame(League $league, array $game): array
     {
-        $series = ((array) config('kalshi.series', []))[$league->sport] ?? null;
-        if (! is_string($series)) {
+        $series = self::series($league);
+        if ($series === null) {
             return $this->none('unsupported');
         }
         $events = $this->events($series);
@@ -60,6 +69,91 @@ class GameBets
         }
 
         return $this->read($series, $match, $milestone['related'] ?? []);
+    }
+
+    /**
+     * The main bets (MAIN) of many games of one league, with few reads: the
+     * events of several games go in one read, and Kalshi skips the ones it
+     * does not have. Same statuses as forGame(). Nothing is cached, so the
+     * prices are the ones of this moment.
+     *
+     * @param  list<array<string, mixed>>  $games  games of Scoreboard::games()
+     * @return array<string, array{status: string, url: ?string, partial: bool, groups: list<Group>}> by ESPN id
+     */
+    public function mainForGames(League $league, array $games): array
+    {
+        $series = self::series($league);
+        $events = $series === null ? null : $this->events($series);
+        $out = [];
+        $matches = [];
+        $reads = [];
+        foreach ($games as $game) {
+            $id = (string) $game['espn_id'];
+            if ($series === null || $events === null) {
+                $out[$id] = $this->none($series === null ? 'unsupported' : 'unavailable');
+
+                continue;
+            }
+            $match = GameMatcher::find($league->sport, $game, $events);
+            $milestone = $match === null || $match['same_day'] ? null : $this->milestone($match['ticker']);
+            if ($match !== null && ! $match['same_day'] && $milestone === null) {
+                $out[$id] = $this->none('unavailable');
+            } elseif ($match === null || ($milestone !== null && ! self::sameStart($milestone['start'], (string) $game['start_time']))) {
+                $out[$id] = $this->none('not_listed');
+            } else {
+                $matches[$id] = $match;
+                $prefix = substr($series, 0, -strlen('GAME'));
+                $key = GameMatcher::key($match['ticker']);
+                foreach (self::MAIN as $end) {
+                    $reads[] = ['game' => $id, 'ticker' => "{$prefix}{$end}-{$key}"];
+                }
+            }
+        }
+
+        $groups = [];
+        $failed = [];
+        // A few reads at a time: a college day needs dozens, and Kalshi limits bursts.
+        foreach (array_chunk(array_chunk($reads, self::BATCH), self::POOL) as $pool) {
+            $queries = [];
+            foreach ($pool as $i => $chunk) {
+                $queries["batch {$i}"] = ['events', ['tickers' => implode(',', array_column($chunk, 'ticker')), 'with_nested_markets' => 'true', 'limit' => 200]];
+            }
+            $batches = $this->kalshi->many($queries, self::groups(...));
+            foreach ($pool as $i => $chunk) {
+                $batch = $batches["batch {$i}"];
+                if ($batch === null) {
+                    $failed += array_fill_keys(array_column($chunk, 'game'), true);
+                }
+                foreach ($batch ?? [] as $group) {
+                    $groups[$group['ticker']] = $group;
+                }
+            }
+        }
+
+        foreach ($matches as $id => $match) {
+            $codes = self::sides($match, $groups[$match['ticker']] ?? null);
+            $own = [];
+            foreach ($reads as $read) {
+                if ($read['game'] === (string) $id && isset($groups[$read['ticker']])) {
+                    $own[] = self::withTeams($groups[$read['ticker']], $codes);
+                }
+            }
+            $partial = isset($failed[$id]);
+            $out[$id] = $own === []
+                ? $this->none($partial ? 'unavailable' : 'not_listed')
+                : ['status' => 'ok', 'url' => self::eventUrl($match['ticker']), 'partial' => $partial, 'groups' => $own];
+        }
+
+        return $out;
+    }
+
+    /** The Kalshi series with the winner of each game of the league. */
+    private static function series(League $league): ?string
+    {
+        // Soccer paths hold a dot, so the list is read whole.
+        $series = ((array) config('kalshi.series', []))[$league->sport] ?? null;
+
+        return is_string($series) ? $series : null;
     }
 
     public static function eventUrl(string $ticker): string
@@ -239,6 +333,7 @@ class GameBets
                     'team' => null,
                     'yes' => self::cents($market['yes_ask_dollars'] ?? null),
                     'no' => self::cents($market['no_ask_dollars'] ?? null),
+                    'volume' => Json::float($market['volume_fp'] ?? null),
                 ];
             }
             if ($bets !== []) {

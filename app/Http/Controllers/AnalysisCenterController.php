@@ -119,7 +119,8 @@ class AnalysisCenterController extends Controller
 
     /**
      * GET /analysis/export/download?day=&sports[]= — every game of the chosen
-     * leagues on one day, with its full detail and a glossary, as a JSON file.
+     * leagues on one day, with its full detail, its market prices and a
+     * glossary, as a JSON file.
      */
     public function exportDownload(Request $request, Export $export): JsonResponse
     {

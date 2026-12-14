@@ -242,8 +242,8 @@ const SPANISH: Record<string, string> = {
     'Earlier meetings': 'Enfrentamientos anteriores',
     'Last 5 games': 'Últimos 5 partidos',
     'Export data': 'Exportar datos',
-    'Download everything the Analysis Center has for one day in a single JSON file: every game of the leagues you pick, with its full detail and a glossary of every field. Hand it to an AI to ask about the day.':
-        'Descarga en un solo archivo JSON todo lo que el Centro de análisis tiene de un día: cada partido de las ligas que elijas, con su detalle completo y un glosario de cada campo. Pásaselo a una IA para preguntarle sobre el día.',
+    'Download everything the Analysis Center has for one day in a single JSON file: every game of the leagues you pick, with its full detail, the current Kalshi prices and a glossary of every field. Hand it to an AI to look for the best offer.':
+        'Descarga en un solo archivo JSON todo lo que el Centro de análisis tiene de un día: cada partido de las ligas que elijas, con su detalle completo, los precios actuales de Kalshi y un glosario de cada campo. Pásaselo a una IA para buscar la mejor oferta.',
     Leagues: 'Ligas',
     All: 'Todas',
     None: 'Ninguna',
@@ -265,10 +265,22 @@ const SPANISH: Record<string, string> = {
     'Prompt for the AI': 'Instrucción para la IA',
     Copy: 'Copiar',
     Copied: 'Copiado',
-    'I am attaching a JSON file with every game of the day and all the data our Analysis Center has on each one (the about section explains every field). Based only on this data, which game do you consider the safest of the day, and why? Rank your top 3, cite the data behind each pick, and say what could go wrong.':
-        'Te adjunto un archivo JSON con todos los partidos del día y todos los datos que nuestro Centro de análisis tiene de cada uno (la sección about explica cada campo). Basándote solo en estos datos, ¿cuál consideras que es el partido más seguro del día y por qué? Dame tu top 3, cita los datos que respaldan cada elección y di qué podría salir mal.',
-    'Attach the downloaded file to your conversation with the AI and paste this prompt. The answer is the AI’s reading of the data, not a prediction from this app.':
-        'Adjunta el archivo descargado a tu conversación con la IA y pega esta instrucción. La respuesta es la lectura que la IA hace de los datos, no una predicción de esta app.',
+    'I am attaching a JSON file with the games of the day, the data our Analysis Center has on each one, and the current Kalshi prices (market). The about section explains every field: read it first. Find the bet with the best value of the day: the one where the real chance is furthest above what the price asks for, not simply the most likely winner.':
+        'Te adjunto un archivo JSON con los partidos del día, los datos que nuestro Centro de análisis tiene de cada uno y los precios actuales de Kalshi (market). La sección about explica cada campo: léela primero. Busca la apuesta con mejor valor del día: aquella cuya probabilidad real supera por más lo que exige el precio, no simplemente el ganador más probable.',
+    '1. Use only games with state pre and market.status ok, and only the bets and prices in the file. Do not invent prices or data. Say which games you left out and why.':
+        '1. Usa solo partidos con state pre y market.status ok, y solo las apuestas y los precios del archivo. No inventes precios ni datos. Di qué partidos dejaste fuera y por qué.',
+    '2. For each bet you consider, start from the chance the market gives (implied_pct; for no, 100 minus it) and move it only for concrete reasons in the data: attack and defense, scoring by period, injuries, rest, home or away, recent form, what is at stake, weather. The market already knows the public facts, so a big difference needs strong evidence.':
+        '2. Para cada apuesta que consideres, parte de la probabilidad que da el mercado (implied_pct; para no, 100 menos ese valor) y muévela solo por razones concretas de los datos: ataque y defensa, puntos por periodo, lesiones, descanso, local o visitante, forma reciente, lo que se juega, clima. El mercado ya conoce los datos públicos, así que una diferencia grande necesita evidencia fuerte.',
+    '3. Check both sides, yes and no, of the winner, the spreads, the totals and the other groups. Edge = your chance − break_even_pct of that side (it already includes the estimated fee). Discard an edge under 3 points, and be wary of low volume, partial data and early-season averages.':
+        '3. Revisa los dos lados, yes y no, del ganador, los hándicaps, los totales y los demás grupos. Ventaja = tu probabilidad − break_even_pct de ese lado (ya incluye la comisión estimada). Descarta una ventaja menor de 3 puntos y desconfía del volumen bajo, los datos parciales y los promedios de inicio de temporada.',
+    '4. Give me a table with your top 3, at most one bet per game, ordered by edge and by how solid the evidence is: game, bet and side, price, odds, market chance, your chance (with a range), break-even, edge and confidence (high, medium, low).':
+        '4. Dame una tabla con tu top 3, como máximo una apuesta por partido, ordenada por la ventaja y por lo sólida que es la evidencia: partido, apuesta y lado, precio, cuota, probabilidad del mercado, tu probabilidad (con un rango), punto de equilibrio, ventaja y confianza (alta, media, baja).',
+    '5. For each pick, cite the exact data behind it, the strongest argument against it, and the highest price at which it still has value. Then say which one is the best offer and which of the three is the safest.':
+        '5. Para cada elección cita los datos exactos que la respaldan, el argumento más fuerte en contra y el precio máximo al que todavía tiene valor. Después di cuál es la mejor oferta y cuál de las tres es la más segura.',
+    'If fewer than three bets have real value, give fewer. If none does, say clearly that there is no good offer today instead of forcing a pick.':
+        'Si menos de tres apuestas tienen valor real, da menos. Si ninguna lo tiene, di claramente que hoy no hay una buena oferta en lugar de forzar una elección.',
+    'Attach the downloaded file to your conversation with the AI and paste this prompt. The prices move: download the file again just before you ask, and check the price on Kalshi. The answer is the AI’s reading of the data, not a prediction from this app.':
+        'Adjunta el archivo descargado a tu conversación con la IA y pega esta instrucción. Los precios se mueven: descarga el archivo de nuevo justo antes de preguntar y comprueba el precio en Kalshi. La respuesta es la lectura que la IA hace de los datos, no una predicción de esta app.',
     Attack: 'Ataque',
     Defense: 'Defensa',
     of: 'de',

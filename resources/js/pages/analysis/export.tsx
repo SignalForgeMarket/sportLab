@@ -1,6 +1,6 @@
 // Export: the one place to download everything the Analysis Center shows for
-// one day (every game of the chosen leagues, with its full detail and a
-// glossary) as a JSON file, ready to hand to an AI. Backed by
+// one day (every game of the chosen leagues, with its full detail, its market
+// prices and a glossary) as a JSON file, ready to hand to an AI. Backed by
 // GET /analysis/export/download (app/Analysis/Export.php).
 
 import { Head } from '@inertiajs/react';
@@ -28,6 +28,18 @@ type ExportFile = {
     leagues_without_games: string[];
     leagues_failed: string[];
 };
+
+// What to ask the AI, one translated paragraph each. The field names are the
+// ones of the file (app/Analysis/Export.php explains them in "about").
+const PROMPT = [
+    'I am attaching a JSON file with the games of the day, the data our Analysis Center has on each one, and the current Kalshi prices (market). The about section explains every field: read it first. Find the bet with the best value of the day: the one where the real chance is furthest above what the price asks for, not simply the most likely winner.',
+    '1. Use only games with state pre and market.status ok, and only the bets and prices in the file. Do not invent prices or data. Say which games you left out and why.',
+    '2. For each bet you consider, start from the chance the market gives (implied_pct; for no, 100 minus it) and move it only for concrete reasons in the data: attack and defense, scoring by period, injuries, rest, home or away, recent form, what is at stake, weather. The market already knows the public facts, so a big difference needs strong evidence.',
+    '3. Check both sides, yes and no, of the winner, the spreads, the totals and the other groups. Edge = your chance − break_even_pct of that side (it already includes the estimated fee). Discard an edge under 3 points, and be wary of low volume, partial data and early-season averages.',
+    '4. Give me a table with your top 3, at most one bet per game, ordered by edge and by how solid the evidence is: game, bet and side, price, odds, market chance, your chance (with a range), break-even, edge and confidence (high, medium, low).',
+    '5. For each pick, cite the exact data behind it, the strongest argument against it, and the highest price at which it still has value. Then say which one is the best offer and which of the three is the safest.',
+    'If fewer than three bets have real value, give fewer. If none does, say clearly that there is no good offer today instead of forcing a pick.',
+];
 
 const STORAGE_KEY = 'analysis-export-choices';
 
@@ -106,9 +118,7 @@ export default function ExportPage({ today }: { today: string }) {
         }
     };
 
-    const prompt = t(
-        'I am attaching a JSON file with every game of the day and all the data our Analysis Center has on each one (the about section explains every field). Based only on this data, which game do you consider the safest of the day, and why? Rank your top 3, cite the data behind each pick, and say what could go wrong.',
-    );
+    const prompt = PROMPT.map(t).join('\n\n');
 
     const choose = (sports: string[], on: boolean) => {
         const next = { ...choices };
@@ -160,7 +170,7 @@ export default function ExportPage({ today }: { today: string }) {
                     </h1>
                     <p className="mt-1 text-sm text-slate-400">
                         {t(
-                            'Download everything the Analysis Center has for one day in a single JSON file: every game of the leagues you pick, with its full detail and a glossary of every field. Hand it to an AI to ask about the day.',
+                            'Download everything the Analysis Center has for one day in a single JSON file: every game of the leagues you pick, with its full detail, the current Kalshi prices and a glossary of every field. Hand it to an AI to look for the best offer.',
                         )}
                     </p>
                 </div>
@@ -343,10 +353,12 @@ export default function ExportPage({ today }: { today: string }) {
                             {t(copied === prompt ? 'Copied' : 'Copy')}
                         </button>
                     </div>
-                    <p className="text-sm text-slate-300">{prompt}</p>
+                    <p className="text-sm whitespace-pre-line text-slate-300">
+                        {prompt}
+                    </p>
                     <p className="mt-2 text-xs text-slate-500">
                         {t(
-                            'Attach the downloaded file to your conversation with the AI and paste this prompt. The answer is the AI’s reading of the data, not a prediction from this app.',
+                            'Attach the downloaded file to your conversation with the AI and paste this prompt. The prices move: download the file again just before you ask, and check the price on Kalshi. The answer is the AI’s reading of the data, not a prediction from this app.',
                         )}
                     </p>
                 </section>

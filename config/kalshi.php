@@ -22,6 +22,10 @@ return [
     'web' => env('KALSHI_WEB_BASE', 'https://kalshi.com'),
     'timeout' => (int) env('KALSHI_TIMEOUT', 15),
 
+    // Kalshi's fee for taking an offer: rate × price × (1 − price) per contract
+    // ("quadratic" in the series data). The export adds it to the break-even.
+    'taker_fee' => (float) env('KALSHI_TAKER_FEE', 0.07),
+
     // Cache lifetimes, in seconds.
     'ttl' => [
         'events' => 5 * 60,
