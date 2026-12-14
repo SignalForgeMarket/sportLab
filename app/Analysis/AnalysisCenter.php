@@ -48,13 +48,18 @@ class AnalysisCenter
     }
 
     /**
-     * The games of one day.
+     * The games of one day. $only keeps just those games (the favorites).
      *
+     * @param  list<string>|null  $only  ESPN ids
      * @return array<string, mixed>
      */
-    public function day(League $league, CarbonImmutable $day): array
+    public function day(League $league, CarbonImmutable $day, ?array $only = null): array
     {
-        $ctx = $this->context($league, $day);
+        $ctx = $this->context($league, $day, $only);
+        $games = array_values(array_filter(
+            $ctx['games'],
+            fn (array $g) => $only === null || in_array($g['espn_id'], $only, true),
+        ));
 
         return [
             'sport' => $league->sport,
@@ -65,7 +70,7 @@ class AnalysisCenter
             'season_year' => $ctx['meta']['season_year'],
             'season_type' => $ctx['meta']['season_type'],
             'week' => $ctx['meta']['week'],
-            'games' => array_map(fn (array $g) => $this->gameOut($ctx, $g), $ctx['games']),
+            'games' => array_map(fn (array $g) => $this->gameOut($ctx, $g), $games),
         ];
     }
 
@@ -76,7 +81,7 @@ class AnalysisCenter
      */
     public function detail(League $league, CarbonImmutable $day, string $espnId): ?array
     {
-        $ctx = $this->context($league, $day, $espnId);
+        $ctx = $this->context($league, $day, [$espnId]);
         foreach ($ctx['games'] as $game) {
             if ($game['espn_id'] === $espnId) {
                 return $this->detailOf($ctx, $day, $game);
@@ -183,11 +188,12 @@ class AnalysisCenter
 
     /**
      * Everything one day needs, read once. $only limits the summaries and
-     * depth charts to one game (the detail view).
+     * depth charts to some games (the detail view, the favorites).
      *
+     * @param  list<string>|null  $only  ESPN ids
      * @return array<string, mixed>
      */
-    private function context(League $league, CarbonImmutable $day, ?string $only = null): array
+    private function context(League $league, CarbonImmutable $day, ?array $only = null): array
     {
         $ttl = (array) config('analysis.ttl');
         $payload = $this->espn->cached(
@@ -203,7 +209,7 @@ class AnalysisCenter
             $teamIds[] = $g['away']['id'];
         }
         $teamIds = array_values(array_unique($teamIds));
-        $wanted = array_values(array_filter($games, fn (array $g) => $only === null || $g['espn_id'] === $only));
+        $wanted = array_values(array_filter($games, fn (array $g) => $only === null || in_array($g['espn_id'], $only, true)));
 
         $summaryUrls = [];
         foreach ($wanted as $g) {

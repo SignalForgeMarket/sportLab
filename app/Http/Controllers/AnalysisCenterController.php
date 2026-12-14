@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Analysis\AnalysisCenter;
 use App\Analysis\Export;
+use App\Analysis\Favorites;
 use App\Analysis\League;
 use App\Analysis\Support\Day;
 use App\Models\User;
@@ -44,6 +45,7 @@ class AnalysisCenterController extends Controller
     {
         [$league, $day] = $this->input($request);
         $out = $this->center->day($league, $day);
+        Favorites::fillDay($league, $day, array_column($out['games'], 'espn_id'));
         $marked = $this->marks($request, $league);
         $out['games'] = array_map(
             fn (array $g) => $g + ['marked' => isset($marked[$g['espn_id']])],
@@ -63,6 +65,30 @@ class AnalysisCenterController extends Controller
         abort_if($detail === null, 404, 'Game not found');
 
         return response()->json($detail);
+    }
+
+    /**
+     * GET /analysis/favorites — the games any user starred.
+     */
+    public function favoritesPage(): Response
+    {
+        return Inertia::render('analysis/favorites', [
+            'today' => Day::today()->format('Y-m-d'),
+        ]);
+    }
+
+    /**
+     * GET /analysis/favorites/games?day= — the favorites of every user on one
+     * day, with who starred each game.
+     */
+    public function favoriteGames(Request $request, Favorites $favorites): JsonResponse
+    {
+        $data = $request->validate(['day' => ['nullable', 'date_format:Y-m-d']]);
+        $day = isset($data['day']) ? (Day::parse((string) $data['day']) ?? Day::today()) : Day::today();
+        /** @var User $user */
+        $user = $request->user();
+
+        return response()->json($favorites->day($day, $user));
     }
 
     /**

@@ -9,8 +9,15 @@ export type UseAppearanceReturn = {
     readonly updateAppearance: (mode: Appearance) => void;
 };
 
+// The app is light unless the user picks another theme in the settings.
+const DEFAULT_APPEARANCE: Appearance = 'light';
+
+// Set once this browser has the light default. Before it, every first visit
+// stored "system" without asking, so that value was not a choice.
+const DEFAULT_APPLIED_KEY = 'appearance_default_light';
+
 const listeners = new Set<() => void>();
-let currentAppearance: Appearance = 'system';
+let currentAppearance: Appearance = DEFAULT_APPEARANCE;
 
 const prefersDark = (): boolean => {
     if (typeof window === 'undefined') {
@@ -31,10 +38,12 @@ const setCookie = (name: string, value: string, days = 365): void => {
 
 const getStoredAppearance = (): Appearance => {
     if (typeof window === 'undefined') {
-        return 'system';
+        return DEFAULT_APPEARANCE;
     }
 
-    return (localStorage.getItem('appearance') as Appearance) || 'system';
+    return (
+        (localStorage.getItem('appearance') as Appearance) || DEFAULT_APPEARANCE
+    );
 };
 
 const isDarkMode = (appearance: Appearance): boolean => {
@@ -75,9 +84,13 @@ export function initializeTheme(): void {
         return;
     }
 
-    if (!localStorage.getItem('appearance')) {
-        localStorage.setItem('appearance', 'system');
-        setCookie('appearance', 'system');
+    if (!localStorage.getItem(DEFAULT_APPLIED_KEY)) {
+        if (localStorage.getItem('appearance') !== 'dark') {
+            localStorage.setItem('appearance', DEFAULT_APPEARANCE);
+            setCookie('appearance', DEFAULT_APPEARANCE);
+        }
+
+        localStorage.setItem(DEFAULT_APPLIED_KEY, '1');
     }
 
     currentAppearance = getStoredAppearance();
@@ -91,7 +104,7 @@ export function useAppearance(): UseAppearanceReturn {
     const appearance: Appearance = useSyncExternalStore(
         subscribe,
         () => currentAppearance,
-        () => 'system',
+        () => DEFAULT_APPEARANCE,
     );
 
     const resolvedAppearance: ResolvedAppearance = isDarkMode(appearance)

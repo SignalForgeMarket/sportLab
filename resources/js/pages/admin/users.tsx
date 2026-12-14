@@ -420,7 +420,7 @@ function DeleteDialog({ user }: { user: ManagedUser }) {
                 <DialogDescription>
                     {user.email}.{' '}
                     {t(
-                        'The account, its marks and its passkeys are deleted. This cannot be undone.',
+                        'The account, its favorites and its passkeys are deleted. This cannot be undone.',
                     )}
                 </DialogDescription>
 

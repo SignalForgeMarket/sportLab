@@ -27,6 +27,8 @@ it('forbids every Analysis Center route to a user who is not an admin', function
     $this->get('/analysis/soccer')->assertForbidden();
     $this->getJson('/analysis/games?sport=football/nfl')->assertForbidden();
     $this->getJson('/analysis/games/401?sport=football/nfl')->assertForbidden();
+    $this->get('/analysis/favorites')->assertForbidden();
+    $this->getJson('/analysis/favorites/games')->assertForbidden();
     $this->get('/analysis/export')->assertForbidden();
     $this->getJson('/analysis/export/download?sports[]=football/nfl')->assertForbidden();
     $this->postJson('/analysis/marks', ['sport' => 'football/nfl', 'espn_id' => '1'])->assertForbidden();
@@ -95,4 +97,12 @@ it('shares a guest auth state on the login page', function () {
             ->component('auth/login')
             ->where('auth.user', null)
             ->where('auth.isAdmin', false));
+});
+
+it('is light by default and dark only for who picked it', function () {
+    $this->get(route('login'))->assertOk()->assertViewHas('appearance', 'light')->assertDontSee('class="dark"', false);
+    $this->withUnencryptedCookie('appearance', 'dark')
+        ->get(route('login'))
+        ->assertViewHas('appearance', 'dark')
+        ->assertSee('class="dark"', false);
 });

@@ -73,6 +73,8 @@ export type Team = {
     lineup_published: boolean | null;
 };
 
+export type Fan = { id: number; name: string };
+
 export type Game = {
     espn_id: string;
     start_time: string | null;
@@ -82,6 +84,8 @@ export type Game = {
     neutral: boolean;
     weather: Weather | null;
     marked?: boolean;
+    /** Only on the Favorites page: every user who starred the game. */
+    favorited_by?: Fan[];
     away: Team;
     home: Team;
 };
@@ -96,6 +100,14 @@ export type Day = {
     season_type: number | null;
     week: number | null;
     games: Game[];
+};
+
+/** GET /analysis/favorites/games (app/Analysis/Favorites.php). */
+export type FavoritesDay = {
+    date: string;
+    days: { day: string; games: number }[];
+    leagues: Day[];
+    unavailable: number;
 };
 
 export type PeriodLine = {

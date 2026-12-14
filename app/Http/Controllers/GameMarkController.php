@@ -9,14 +9,19 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Mark or unmark a game in the Analysis Center list (per user).
+ * Add a game to the favorites, or remove it. Each user adds and removes only
+ * their own star; the Favorites page shows the stars of every user.
  */
 class GameMarkController extends Controller
 {
     public function store(Request $request): JsonResponse
     {
         [$user, $sport, $espnId] = $this->input($request);
-        GameMark::query()->firstOrCreate(['user_id' => $user->id, 'sport' => $sport, 'espn_id' => $espnId]);
+        $day = (string) $request->validate(['day' => ['required', 'date_format:Y-m-d']])['day'];
+        GameMark::query()->updateOrCreate(
+            ['user_id' => $user->id, 'sport' => $sport, 'espn_id' => $espnId],
+            ['day' => $day],
+        );
 
         return response()->json(['marked' => true]);
     }
