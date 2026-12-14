@@ -62,8 +62,8 @@ it('reads the games of a weekly scoreboard', function () {
             'state' => 'in',
             'neutral' => true,
             'indoor' => false,
-            'home' => ['id' => '2', 'abbr' => 'BUF', 'name' => 'Buffalo Bills', 'record' => '9-2', 'home_record' => '5-0', 'road_record' => '4-2'],
-            'away' => ['id' => '15', 'abbr' => '15', 'name' => 'Dolphins', 'record' => '', 'home_record' => '', 'road_record' => '2-4'],
+            'home' => ['id' => '2', 'abbr' => 'BUF', 'name' => 'Buffalo Bills', 'location' => '', 'record' => '9-2', 'home_record' => '5-0', 'road_record' => '4-2'],
+            'away' => ['id' => '15', 'abbr' => '15', 'name' => 'Dolphins', 'location' => '', 'record' => '', 'home_record' => '', 'road_record' => '2-4'],
         ]],
         'meta' => ['season_year' => 2026, 'season_type' => 2, 'week' => 13, 'date' => '2026-11-29'],
     ]);

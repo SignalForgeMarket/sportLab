@@ -4,6 +4,7 @@
 import type { ReactNode } from 'react';
 import type { Language } from '@/hooks/use-language';
 import { useLanguage } from '@/hooks/use-language';
+import { ChosenBetText } from './bets-dialog';
 import { kickoffText, shiftDay, shortDate, useT } from './i18n';
 import { COLS, TeamRow, WeatherChip, unevenStakes } from './parts';
 import type { Game } from './types';
@@ -157,12 +158,14 @@ export function GameCard({
     marked,
     onAnalyze,
     onToggle,
+    onBets,
 }: {
     game: Game;
     selected: boolean;
     marked: boolean;
     onAnalyze: () => void;
     onToggle: () => void;
+    onBets: () => void;
 }) {
     const { t, language } = useT();
     const uneven = unevenStakes(g);
@@ -206,8 +209,25 @@ export function GameCard({
                     >
                         {t(marked ? '★ Favorite' : '☆ Favorite')}
                     </button>
+                    {marked ? (
+                        <button
+                            type="button"
+                            onClick={() => onBets()}
+                            className="rounded-md border border-amber-400 px-2 py-0.5 font-semibold text-amber-300"
+                        >
+                            {t(g.bet ? 'Change bet' : 'Choose bet')}
+                        </button>
+                    ) : null}
                 </span>
             </div>
+            {marked && g.bet && !g.favorited_by ? (
+                <div className="border-b border-slate-800 px-4 py-1.5 text-xs text-slate-400">
+                    {t('Your bet:')}{' '}
+                    <span className="font-medium text-amber-300">
+                        <ChosenBetText bet={g.bet} />
+                    </span>
+                </div>
+            ) : null}
             {g.favorited_by?.length ? (
                 <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-800 px-4 py-1.5 text-xs text-slate-400">
                     <span>★ {t('Favorite of')}</span>
@@ -217,6 +237,12 @@ export function GameCard({
                             className="rounded-md bg-amber-950/50 px-2 py-0.5 font-medium text-amber-300"
                         >
                             {fan.name}
+                            {fan.bet ? (
+                                <>
+                                    {' → '}
+                                    <ChosenBetText bet={fan.bet} />
+                                </>
+                            ) : null}
                         </span>
                     ))}
                 </div>

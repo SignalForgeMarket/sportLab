@@ -163,6 +163,35 @@ class AnalysisCenter
         ];
     }
 
+    /**
+     * One game of the scoreboard, without the analysis, or null when ESPN does
+     * not list it with that day.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function scheduled(League $league, CarbonImmutable $day, string $espnId): ?array
+    {
+        foreach ($this->scoreboard($league, $day)['games'] as $game) {
+            if ($game['espn_id'] === $espnId) {
+                return $game;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{games: list<array<string, mixed>>, meta: array{season_year: ?int, season_type: ?int, week: ?int, date: ?string}}
+     */
+    private function scoreboard(League $league, CarbonImmutable $day): array
+    {
+        return Scoreboard::games($this->espn->cached(
+            "sb:{$league->sport}:{$day->format('Ymd')}",
+            $this->scoreboardUrl($league, $day),
+            (int) config('analysis.ttl.scoreboard'),
+        ));
+    }
+
     public function scoreboardUrl(League $league, CarbonImmutable $day): string
     {
         $date = $day->format('Ymd');
@@ -196,12 +225,7 @@ class AnalysisCenter
     private function context(League $league, CarbonImmutable $day, ?array $only = null): array
     {
         $ttl = (array) config('analysis.ttl');
-        $payload = $this->espn->cached(
-            "sb:{$league->sport}:{$day->format('Ymd')}",
-            $this->scoreboardUrl($league, $day),
-            (int) $ttl['scoreboard'],
-        );
-        $parsed = Scoreboard::games($payload);
+        $parsed = $this->scoreboard($league, $day);
         // ESPN answers any college football day with every bowl of the
         // postseason: keep only the games played on the day asked for.
         $games = array_values(array_filter(
@@ -499,7 +523,7 @@ class AnalysisCenter
     /**
      * @param  array<string, mixed>  $ctx
      * @param  array<string, mixed>  $game
-     * @param  array{id: string, abbr: string, name: string, record: string, home_record: string, road_record: string}  $side
+     * @param  array{id: string, abbr: string, name: string, location: string, record: string, home_record: string, road_record: string}  $side
      * @param  array<string, array{played: array<string, list<string>>, starters: array<string, list<string>>, athletes: array<string, array{0: string, 1: string, 2: string}>}>|null  $boxes
      * @return array<string, mixed>
      */

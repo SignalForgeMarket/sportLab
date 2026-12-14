@@ -73,7 +73,40 @@ export type Team = {
     lineup_published: boolean | null;
 };
 
-export type Fan = { id: number; name: string };
+export type BetSide = 'yes' | 'no';
+
+/** The Kalshi bet a user chose for a favorite (GameMark::bet). */
+export type ChosenBet = {
+    ticker: string;
+    side: BetSide | null;
+    group: string | null;
+    title: string | null;
+    /** Cents when it was chosen. */
+    price: number | null;
+    url: string;
+};
+
+/** One open Kalshi market; yes and no are prices in cents, null = no offer. */
+export type Bet = {
+    ticker: string;
+    title: string;
+    label: string;
+    team: 'home' | 'away' | null;
+    yes: number | null;
+    no: number | null;
+};
+
+export type BetGroup = { ticker: string; title: string; bets: Bet[] };
+
+/** GET /analysis/bets (app/Analysis/Kalshi/GameBets.php). */
+export type GameBets = {
+    status: 'ok' | 'not_listed' | 'unsupported' | 'unavailable';
+    url: string | null;
+    partial: boolean;
+    groups: BetGroup[];
+};
+
+export type Fan = { id: number; name: string; bet: ChosenBet | null };
 
 export type Game = {
     espn_id: string;
@@ -84,6 +117,8 @@ export type Game = {
     neutral: boolean;
     weather: Weather | null;
     marked?: boolean;
+    /** The bet the signed-in user chose for this favorite. */
+    bet?: ChosenBet | null;
     /** Only on the Favorites page: every user who starred the game. */
     favorited_by?: Fan[];
     away: Team;

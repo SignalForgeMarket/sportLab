@@ -83,7 +83,7 @@ final class Scoreboard
 
     /**
      * @param  array<array-key, mixed>  $competitor
-     * @return array{id: string, abbr: string, name: string, record: string, home_record: string, road_record: string}|null
+     * @return array{id: string, abbr: string, name: string, location: string, record: string, home_record: string, road_record: string}|null
      */
     private static function side(array $competitor): ?array
     {
@@ -107,6 +107,7 @@ final class Scoreboard
             'id' => $id,
             'abbr' => $abbr,
             'name' => Json::text($team['displayName'] ?? null) ?? Json::text($team['name'] ?? null) ?? $abbr,
+            'location' => Json::text($team['location'] ?? null) ?? '',
             'record' => $records['total'] ?? '',
             'home_record' => $records['home'] ?? '',
             'road_record' => $records['road'] ?? $records['away'] ?? '',

@@ -5,6 +5,7 @@
 
 import { Head, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
+import { BetsDialog } from '@/components/analysis/bets-dialog';
 import { GameDialog } from '@/components/analysis/game-dialog';
 import {
     DayPicker,
@@ -15,7 +16,12 @@ import {
     storedDay,
 } from '@/components/analysis/game-list';
 import { shortDate, useT } from '@/components/analysis/i18n';
-import type { Day, FavoritesDay, Game } from '@/components/analysis/types';
+import type {
+    ChosenBet,
+    Day,
+    FavoritesDay,
+    Game,
+} from '@/components/analysis/types';
 import { HttpError, requestJson } from '@/lib/http';
 import { analysis } from '@/routes';
 import { games as favoriteGames } from '@/routes/analysis/favorites';
@@ -30,6 +36,7 @@ export default function FavoritesPage({ today }: { today: string }) {
     const [data, setData] = useState<FavoritesDay | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<Selected | null>(null);
+    const [betting, setBetting] = useState<Selected | null>(null);
 
     useEffect(() => {
         let live = true;
@@ -55,6 +62,7 @@ export default function FavoritesPage({ today }: { today: string }) {
     }, [day]);
 
     const closePanel = useCallback(() => setSelected(null), []);
+    const closeBets = useCallback(() => setBetting(null), []);
 
     const pickDay = (next: string) => {
         if (next && next !== day) {
@@ -63,10 +71,16 @@ export default function FavoritesPage({ today }: { today: string }) {
             setData(null);
             setError(null);
             closePanel();
+            closeBets();
         }
     };
 
-    const setStar = (sport: string, espnId: string, marked: boolean) =>
+    const setStar = (
+        sport: string,
+        espnId: string,
+        marked: boolean,
+        bet: ChosenBet | null,
+    ) =>
         setData((current) =>
             current
                 ? {
@@ -77,7 +91,7 @@ export default function FavoritesPage({ today }: { today: string }) {
                                     ...league,
                                     games: league.games.map((g) =>
                                         g.espn_id === espnId
-                                            ? star(g, marked)
+                                            ? star(g, marked, bet)
                                             : g,
                                     ),
                                 }
@@ -87,7 +101,7 @@ export default function FavoritesPage({ today }: { today: string }) {
                 : current,
         );
 
-    const star = (game: Game, marked: boolean): Game => {
+    const star = (game: Game, marked: boolean, bet: ChosenBet | null): Game => {
         const others = (game.favorited_by ?? []).filter(
             (fan) => fan.id !== auth.user.id,
         );
@@ -95,11 +109,23 @@ export default function FavoritesPage({ today }: { today: string }) {
         return {
             ...game,
             marked,
+            bet,
             favorited_by: marked
-                ? [...others, { id: auth.user.id, name: auth.user.name }]
+                ? [...others, { id: auth.user.id, name: auth.user.name, bet }]
                 : others,
         };
     };
+
+    const openBets = (league: Day, game: Game) =>
+        setBetting({
+            sport: league.sport,
+            category: league.category,
+            espnId: game.espn_id,
+        });
+
+    const bettingGame = data?.leagues
+        .find((league) => league.sport === betting?.sport)
+        ?.games.find((g) => g.espn_id === betting?.espnId);
 
     // A game that loses its last star stays on the page until the next read,
     // so a star removed by mistake can be put back.
@@ -107,13 +133,21 @@ export default function FavoritesPage({ today }: { today: string }) {
         const marked = game.marked === true;
         const key = { sport: league.sport, espn_id: game.espn_id };
         setError(null);
-        setStar(league.sport, game.espn_id, !marked);
+        // The bet goes away with the star.
+        setStar(league.sport, game.espn_id, !marked, null);
+
+        // A favorite is a game the user is going to bet on: choose the bet now.
+        if (!marked && game.state !== 'post') {
+            openBets(league, game);
+        }
+
         requestJson(
             marked ? marksRoute.destroy.url() : marksRoute.store.url(),
             marked ? 'delete' : 'post',
             marked ? key : { ...key, day: league.date },
         ).catch(() => {
-            setStar(league.sport, game.espn_id, marked);
+            setStar(league.sport, game.espn_id, marked, game.bet ?? null);
+            closeBets();
             setError('Failed to save the favorite.');
         });
     };
@@ -201,6 +235,7 @@ export default function FavoritesPage({ today }: { today: string }) {
                                         })
                                     }
                                     onToggle={() => toggle(league, g)}
+                                    onBets={() => openBets(league, g)}
                                 />
                             ))}
                         </GameTable>
@@ -216,6 +251,19 @@ export default function FavoritesPage({ today }: { today: string }) {
                     </p>
                 ) : null}
 
+                {betting && bettingGame ? (
+                    <BetsDialog
+                        key={`bets:${betting.sport}:${betting.espnId}`}
+                        sport={betting.sport}
+                        day={day}
+                        game={bettingGame}
+                        chosen={bettingGame.bet ?? null}
+                        onChange={(bet) =>
+                            setStar(betting.sport, betting.espnId, true, bet)
+                        }
+                        onClose={closeBets}
+                    />
+                ) : null}
                 {selected ? (
                     <GameDialog
                         key={`${selected.sport}:${selected.espnId}`}

@@ -69,6 +69,13 @@ games + team_ratings + espn_boxes ───────────────�
   `game_marks` table. Each user adds and removes only their own star; the
   **Favorites** page (`app/Analysis/Favorites.php`) shows everyone the games
   any user starred, of every league, with the names of who starred them.
+- **Kalshi bets**: starring a game opens a window with every open bet Kalshi has
+  on it (`app/Analysis/Kalshi`), with the price of each side. The bet the user
+  picks is saved with their star and shown on the Favorites page. The window
+  reads Kalshi's public data, without a key: the user places the bet on Kalshi.
+  `config/kalshi.php` holds the Kalshi series of each league and the team codes
+  that differ from ESPN, taken from SignalForgeMarket. A game that cannot be
+  matched for certain shows no bets instead of the bets of another game.
 
 ## Access
 
