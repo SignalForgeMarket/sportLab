@@ -5,7 +5,7 @@
 
 import { Head } from '@inertiajs/react';
 import { Check, Copy, Download } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { shiftDay, shortDate, useT } from '@/components/analysis/i18n';
 import { SPORTS } from '@/components/analysis/sports';
 import type { LeagueTab } from '@/components/analysis/types';
@@ -13,11 +13,12 @@ import { useClipboard } from '@/hooks/use-clipboard';
 import { HttpError, requestJson } from '@/lib/http';
 import { analysis } from '@/routes';
 import { exportMethod } from '@/routes/analysis';
-import { download } from '@/routes/analysis/export';
+import { download, leagues as exportLeagues } from '@/routes/analysis/export';
 
-type Props = {
-    leagues: LeagueTab[];
-    today: string;
+// The leagues with games on one day, and the ones ESPN did not answer for.
+type DayLeagues = {
+    leagues: (LeagueTab & { games: number })[];
+    failed: string[];
 };
 
 type ExportFile = {
@@ -28,64 +29,94 @@ type ExportFile = {
     leagues_failed: string[];
 };
 
-const STORAGE_KEY = 'analysis-export-leagues';
+const STORAGE_KEY = 'analysis-export-choices';
 
-// By default every league but soccer: the 35 soccer leagues make a first
-// export slow, so they are picked on purpose.
-function initialLeagues(leagues: LeagueTab[]): string[] {
+// The leagues the user turned on or off, by sport. The choice is kept for
+// every league, also the ones without games on the day shown.
+type Choices = Record<string, boolean>;
+
+function storedChoices(): Choices {
     try {
         const stored = JSON.parse(
             window.localStorage.getItem(STORAGE_KEY) ?? 'null',
         );
 
-        if (Array.isArray(stored)) {
-            const known = new Set(leagues.map((l) => l.sport));
-
-            return stored.filter(
-                (s): s is string => typeof s === 'string' && known.has(s),
-            );
+        if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+            return stored as Choices;
         }
     } catch {
         // Ignore a broken stored value.
     }
 
-    return leagues.filter((l) => l.category !== 'soccer').map((l) => l.sport);
+    return {};
 }
 
-export default function ExportPage({ leagues, today }: Props) {
+// By default every league but soccer: many soccer leagues make a first export
+// slow, so they are picked on purpose.
+function isChosen(choices: Choices, league: LeagueTab): boolean {
+    return choices[league.sport] ?? league.category !== 'soccer';
+}
+
+export default function ExportPage({ today }: { today: string }) {
     const { t, language } = useT();
     const [day, setDay] = useState(today);
-    const [chosen, setChosen] = useState<string[]>(() =>
-        initialLeagues(leagues),
-    );
+    const [found, setFound] = useState<DayLeagues | null>(null);
+    const [leaguesError, setLeaguesError] = useState<string | null>(null);
+    const [choices, setChoices] = useState<Choices>(storedChoices);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [done, setDone] = useState<ExportFile | null>(null);
     const [copied, copy] = useClipboard();
 
+    const leagues = found?.leagues ?? [];
+    const chosen = leagues
+        .filter((l) => isChosen(choices, l))
+        .map((l) => l.sport);
+
+    useEffect(() => {
+        let live = true;
+        requestJson<DayLeagues>(exportLeagues.url({ query: { day } }))
+            .then((body) => {
+                if (live) {
+                    setFound(body);
+                }
+            })
+            .catch((caught: unknown) => {
+                if (live) {
+                    setLeaguesError(
+                        caught instanceof HttpError && caught.status === 403
+                            ? 'Admin role required.'
+                            : 'Failed to load the leagues.',
+                    );
+                }
+            });
+
+        return () => {
+            live = false;
+        };
+    }, [day]);
+
+    const pickDay = (next: string) => {
+        if (next && next !== day) {
+            setDay(next);
+            setFound(null);
+            setLeaguesError(null);
+            setError(null);
+            setDone(null);
+        }
+    };
+
     const prompt = t(
         'I am attaching a JSON file with every game of the day and all the data our Analysis Center has on each one (the about section explains every field). Based only on this data, which game do you consider the safest of the day, and why? Rank your top 3, cite the data behind each pick, and say what could go wrong.',
     );
 
-    const save = (next: string[]) => {
-        setChosen(next);
+    const choose = (sports: string[], on: boolean) => {
+        const next = { ...choices };
+        sports.forEach((sport) => {
+            next[sport] = on;
+        });
+        setChoices(next);
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    };
-    const toggle = (sport: string) =>
-        save(
-            chosen.includes(sport)
-                ? chosen.filter((s) => s !== sport)
-                : [...chosen, sport],
-        );
-    const setGroup = (category: string, on: boolean) => {
-        const group = leagues
-            .filter((l) => l.category === category)
-            .map((l) => l.sport);
-        save(
-            on
-                ? [...new Set([...chosen, ...group])]
-                : chosen.filter((s) => !group.includes(s)),
-        );
     };
 
     const run = async () => {
@@ -143,9 +174,7 @@ export default function ExportPage({ leagues, today }: Props) {
                             type="date"
                             aria-label={t('Day')}
                             value={day}
-                            onChange={(event) =>
-                                event.target.value && setDay(event.target.value)
-                            }
+                            onChange={(event) => pickDay(event.target.value)}
                             className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-slate-100"
                         />
                         {[0, 1, 2].map((offset) => {
@@ -156,7 +185,7 @@ export default function ExportPage({ leagues, today }: Props) {
                                     key={offset}
                                     type="button"
                                     aria-pressed={day === value}
-                                    onClick={() => setDay(value)}
+                                    onClick={() => pickDay(value)}
                                     className={`rounded-lg border px-2 py-1 ${
                                         day === value
                                             ? 'border-emerald-500 bg-emerald-600 font-semibold text-white'
@@ -178,6 +207,19 @@ export default function ExportPage({ leagues, today }: Props) {
                     <h2 className="mb-3 text-xs font-semibold tracking-wide text-slate-400 uppercase">
                         {t('Leagues')}
                     </h2>
+                    {leaguesError ? (
+                        <p className="text-sm text-red-300">
+                            {t(leaguesError)}
+                        </p>
+                    ) : found === null ? (
+                        <p className="text-sm text-slate-400">
+                            {t('Looking for the leagues with games…')}
+                        </p>
+                    ) : leagues.length === 0 && found.failed.length === 0 ? (
+                        <p className="text-sm text-slate-400">
+                            {t('No league has games on this day.')}
+                        </p>
+                    ) : null}
                     <div className="flex flex-col gap-4">
                         {SPORTS.map(({ category, title, icon: Icon }) => {
                             const group = leagues.filter(
@@ -200,7 +242,10 @@ export default function ExportPage({ leagues, today }: Props) {
                                         <button
                                             type="button"
                                             onClick={() =>
-                                                setGroup(category, !all)
+                                                choose(
+                                                    group.map((l) => l.sport),
+                                                    !all,
+                                                )
                                             }
                                             className="ml-1 rounded-md border border-slate-700 px-2 py-0.5 text-xs font-normal text-slate-400"
                                         >
@@ -217,7 +262,7 @@ export default function ExportPage({ leagues, today }: Props) {
                                                     type="button"
                                                     aria-pressed={on}
                                                     onClick={() =>
-                                                        toggle(l.sport)
+                                                        choose([l.sport], !on)
                                                     }
                                                     className={`rounded-lg border px-2.5 py-1 text-xs ${
                                                         on
@@ -225,7 +270,7 @@ export default function ExportPage({ leagues, today }: Props) {
                                                             : 'border-slate-700 text-slate-400'
                                                     }`}
                                                 >
-                                                    {l.label}
+                                                    {l.label} ({l.games})
                                                 </button>
                                             );
                                         })}
@@ -234,6 +279,11 @@ export default function ExportPage({ leagues, today }: Props) {
                             );
                         })}
                     </div>
+                    {found && found.failed.length > 0 ? (
+                        <p className="mt-3 text-xs text-slate-500">
+                            {t('Could not be read:')} {found.failed.join(', ')}.
+                        </p>
+                    ) : null}
                 </section>
 
                 <div className="flex flex-wrap items-center gap-3">

@@ -234,6 +234,9 @@ const SPANISH: Record<string, string> = {
     All: 'Todas',
     None: 'Ninguna',
     'Download JSON': 'Descargar JSON',
+    'Looking for the leagues with games…': 'Buscando las ligas con partidos…',
+    'No league has games on this day.': 'Ninguna liga tiene partidos este día.',
+    'Failed to load the leagues.': 'No se pudieron cargar las ligas.',
     'Preparing the file…': 'Preparando el archivo…',
     'Leagues picked:': 'Ligas elegidas:',
     'The first export of a day reads the box scores of many earlier games from ESPN and can take a minute or two. Later exports are fast.':
