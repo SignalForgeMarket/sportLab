@@ -6,6 +6,7 @@
 
 import { Head } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { BetsDialog } from '@/components/analysis/bets-dialog';
 import { GameDialog } from '@/components/analysis/game-dialog';
 import {
     DayPicker,
@@ -17,7 +18,12 @@ import {
 } from '@/components/analysis/game-list';
 import { useT } from '@/components/analysis/i18n';
 import { streakLength, unevenStakes } from '@/components/analysis/parts';
-import type { Day, Game, LeagueTab } from '@/components/analysis/types';
+import type {
+    ChosenBet,
+    Day,
+    Game,
+    LeagueTab,
+} from '@/components/analysis/types';
 import { HttpError, requestJson } from '@/lib/http';
 import { SPORTS } from '@/components/analysis/sports';
 import { analysis } from '@/routes';
@@ -65,6 +71,7 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
     const [data, setData] = useState<Day | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
+    const [betting, setBetting] = useState<string | null>(null);
     const [marks, setMarks] = useState<string[]>([]);
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState<SortKey>('time');
@@ -102,11 +109,25 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
     }, [sport, day]);
 
     const closePanel = useCallback(() => setSelected(null), []);
+    const closeBets = useCallback(() => setBetting(null), []);
+
+    const setBet = (espnId: string, bet: ChosenBet | null) =>
+        setData((current) =>
+            current
+                ? {
+                      ...current,
+                      games: current.games.map((g) =>
+                          g.espn_id === espnId ? { ...g, bet } : g,
+                      ),
+                  }
+                : current,
+        );
 
     const reset = () => {
         setData(null);
         setError(null);
         closePanel();
+        closeBets();
     };
 
     const changeSport = (next: string) => {
@@ -125,8 +146,22 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
         }
     };
 
-    const toggleMark = (espnId: string) => {
+    const toggleMark = (game: Game) => {
+        const espnId = game.espn_id;
         const marked = marks.includes(espnId);
+        const bet = game.bet ?? null;
+        setError(null);
+
+        // A favorite is a game the user is going to bet on: choose the bet now.
+        if (!marked && game.state !== 'post') {
+            setBetting(espnId);
+        }
+
+        // The bet goes away with the star.
+        if (marked) {
+            setBet(espnId, null);
+        }
+
         setMarks((current) =>
             marked
                 ? current.filter((id) => id !== espnId)
@@ -144,11 +179,19 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                     ? [...current, espnId]
                     : current.filter((id) => id !== espnId),
             );
+
+            if (marked) {
+                setBet(espnId, bet);
+            } else {
+                closeBets();
+            }
+
             setError('Failed to save the favorite.');
         });
     };
 
     const all = useMemo(() => data?.games ?? [], [data]);
+    const bettingGame = all.find((g) => g.espn_id === betting);
 
     const games = useMemo(() => {
         let rows = all;
@@ -338,7 +381,8 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                                 selected={selected === g.espn_id}
                                 marked={marks.includes(g.espn_id)}
                                 onAnalyze={() => setSelected(g.espn_id)}
-                                onToggle={() => toggleMark(g.espn_id)}
+                                onToggle={() => toggleMark(g)}
+                                onBets={() => setBetting(g.espn_id)}
                             />
                         ))}
                     </GameTable>
@@ -351,6 +395,19 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                     )}
                 </p>
 
+                {bettingGame ? (
+                    <BetsDialog
+                        key={`bets:${bettingGame.espn_id}`}
+                        sport={sport}
+                        day={day}
+                        game={bettingGame}
+                        chosen={bettingGame.bet ?? null}
+                        onChange={(bet) => {
+                            setBet(bettingGame.espn_id, bet);
+                        }}
+                        onClose={closeBets}
+                    />
+                ) : null}
                 {selected ? (
                     <GameDialog
                         key={selected}

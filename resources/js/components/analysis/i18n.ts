@@ -68,7 +68,21 @@ const SPANISH: Record<string, string> = {
     '☆ Favorite': '☆ Favorito',
     Dashboard: 'Panel',
     Favorites: 'Favoritos',
-    'Favorite of': 'Favorito de',
+    'My favorite': 'Mi favorito',
+    'Add my favorite': 'Marcar como mi favorito',
+    'Remove my favorite': 'Quitar mi favorito',
+    'No bet chosen': 'Sin apuesta elegida',
+    'full game': 'partido completo',
+    Change: 'Cambiar',
+    'See details': 'Ver detalles',
+    'Game details': 'Detalles del partido',
+    'Full analysis': 'Análisis completo',
+    'when chosen': 'al elegirla',
+    'Points for': 'Puntos a favor',
+    'Points against': 'Puntos en contra',
+    'Goals for': 'Goles a favor',
+    'Goals against': 'Goles en contra',
+    Difference: 'Diferencia',
     'The games any user starred, in every league. Everyone sees this list; each user adds and removes only their own star.':
         'Los partidos que cualquier usuario marcó como favoritos, de todas las ligas. Todos ven esta lista; cada usuario pone y quita solo su propia estrella.',
     'Days with favorites:': 'Días con favoritos:',
@@ -76,6 +90,50 @@ const SPANISH: Record<string, string> = {
         'Nadie tiene favoritos este día. Marca un partido (☆) en la página de su deporte y todos lo verán aquí.',
     'Favorites that ESPN does not show on this day right now:':
         'Favoritos que ESPN no muestra en este día ahora mismo:',
+    // The Kalshi window. Group titles missing here stay as Kalshi writes them.
+    'Kalshi bets': 'Apuestas de Kalshi',
+    'Choose the bet you are going to make. It is saved with your favorite; you place it yourself on Kalshi.':
+        'Elige la apuesta que vas a realizar. Se guarda con tu favorito; la apuesta la haces tú en Kalshi.',
+    'All bets': 'Todas las apuestas',
+    'Search bet or player': 'Buscar apuesta o jugador',
+    'Update prices': 'Actualizar precios',
+    'Loading the Kalshi bets.': 'Cargando las apuestas de Kalshi.',
+    'Try again': 'Intentar de nuevo',
+    'Kalshi has no open bets for this game now.':
+        'Kalshi no tiene apuestas abiertas para este partido ahora.',
+    'Kalshi has no bets for this league.':
+        'Kalshi no tiene apuestas para esta liga.',
+    'Kalshi did not answer. Try again in a moment.':
+        'Kalshi no respondió. Inténtalo de nuevo en un momento.',
+    'Some bets could not be read. Update the prices to see all of them.':
+        'Algunas apuestas no se pudieron leer. Actualiza los precios para verlas todas.',
+    'No bets match the filters.': 'Ninguna apuesta cumple los filtros.',
+    'This bet is not open any more. Update the prices.':
+        'Esta apuesta ya no está abierta. Actualiza los precios.',
+    'Failed to save the bet.': 'No se pudo guardar la apuesta.',
+    'Your bet:': 'Tu apuesta:',
+    'You have not chosen a bet yet.': 'Todavía no has elegido una apuesta.',
+    'Choose bet': 'Elegir apuesta',
+    'Change bet': 'Cambiar apuesta',
+    'Remove bet': 'Quitar apuesta',
+    'Open in Kalshi': 'Abrir en Kalshi',
+    'Show all': 'Ver todas',
+    Winner: 'Ganador',
+    Spread: 'Hándicap',
+    'Total Points': 'Total de puntos',
+    'Total Goals': 'Total de goles',
+    'Team Total': 'Total por equipo',
+    BTTS: 'Ambos equipos marcan',
+    'Both Teams to Score': 'Ambos equipos anotan',
+    Overtime: 'Prórroga',
+    'Winning Margin': 'Margen de victoria',
+    '1st Half Winner': 'Ganador de la 1.ª mitad',
+    '2nd Half Winner': 'Ganador de la 2.ª mitad',
+    '1st Half Spread': 'Hándicap de la 1.ª mitad',
+    '2nd Half Spread': 'Hándicap de la 2.ª mitad',
+    '1st Half Total': 'Total de la 1.ª mitad',
+    '2nd Half Total': 'Total de la 2.ª mitad',
+    '1st Half Team Total': 'Total por equipo de la 1.ª mitad',
     'Uneven stakes:': 'Se juegan cosas distintas:',
     'needs it more': 'lo necesita más',
     Indoor: 'Bajo techo',
@@ -190,6 +248,9 @@ const SPANISH: Record<string, string> = {
     All: 'Todas',
     None: 'Ninguna',
     'Download JSON': 'Descargar JSON',
+    'Looking for the leagues with games…': 'Buscando las ligas con partidos…',
+    'No league has games on this day.': 'Ninguna liga tiene partidos este día.',
+    'Failed to load the leagues.': 'No se pudieron cargar las ligas.',
     'Preparing the file…': 'Preparando el archivo…',
     'Leagues picked:': 'Ligas elegidas:',
     'The first export of a day reads the box scores of many earlier games from ESPN and can take a minute or two. Later exports are fast.':
@@ -454,6 +515,29 @@ export function kickoffText(
         weekday: 'short',
         day: 'numeric',
         month: 'short',
+        hour: 'numeric',
+        minute: '2-digit',
+    });
+}
+
+/** Only the time of kickoffText: for lists that already show one day. */
+export function kickoffTime(
+    game: { state: string; start_time: string | null },
+    language: Language,
+): string {
+    const when = game.start_time ? new Date(game.start_time) : null;
+
+    if (
+        game.state === 'in' ||
+        game.state === 'post' ||
+        !when ||
+        Number.isNaN(when.getTime())
+    ) {
+        return kickoffText(game, language);
+    }
+
+    return when.toLocaleTimeString(locale(language), {
+        timeZone: 'America/New_York',
         hour: 'numeric',
         minute: '2-digit',
     });

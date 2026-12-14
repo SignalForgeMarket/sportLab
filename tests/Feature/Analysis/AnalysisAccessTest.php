@@ -30,6 +30,7 @@ it('forbids every Analysis Center route to a user who is not an admin', function
     $this->get('/analysis/favorites')->assertForbidden();
     $this->getJson('/analysis/favorites/games')->assertForbidden();
     $this->get('/analysis/export')->assertForbidden();
+    $this->getJson('/analysis/export/leagues')->assertForbidden();
     $this->getJson('/analysis/export/download?sports[]=football/nfl')->assertForbidden();
     $this->postJson('/analysis/marks', ['sport' => 'football/nfl', 'espn_id' => '1'])->assertForbidden();
     $this->deleteJson('/analysis/marks', ['sport' => 'football/nfl', 'espn_id' => '1'])->assertForbidden();

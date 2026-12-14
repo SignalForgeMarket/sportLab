@@ -48,6 +48,42 @@ class AnalysisCenter
     }
 
     /**
+     * The leagues with games on one day, each with how many, and the labels of
+     * the leagues whose scoreboard could not be read. It reads only the
+     * scoreboards, a few at a time so that their payloads are not all held.
+     *
+     * @return array{leagues: list<array{sport: string, label: string, category: string, games: int}>, failed: list<string>}
+     */
+    public function leaguesOn(CarbonImmutable $day): array
+    {
+        $out = [];
+        $failed = [];
+        $size = max(1, (int) config('analysis.espn.concurrency', 8));
+        foreach (array_chunk(self::leagueTabs(), $size) as $tabs) {
+            $urls = [];
+            foreach ($tabs as $tab) {
+                $league = League::get($tab['sport']);
+                $urls[$this->scoreboardKey($league, $day)] = $this->scoreboardUrl($league, $day);
+            }
+            $boards = $this->espn->cachedMany($urls, (int) config('analysis.ttl.scoreboard'));
+            foreach ($tabs as $tab) {
+                $board = $boards[$this->scoreboardKey(League::get($tab['sport']), $day)];
+                if ($board === null) {
+                    $failed[] = $tab['label'];
+
+                    continue;
+                }
+                $games = count(self::playedOn(Scoreboard::games($board)['games'], $day));
+                if ($games > 0) {
+                    $out[] = $tab + ['games' => $games];
+                }
+            }
+        }
+
+        return ['leagues' => $out, 'failed' => $failed];
+    }
+
+    /**
      * The games of one day. $only keeps just those games (the favorites).
      *
      * @param  list<string>|null  $only  ESPN ids
@@ -163,6 +199,55 @@ class AnalysisCenter
         ];
     }
 
+    /**
+     * One game of the scoreboard, without the analysis, or null when ESPN does
+     * not list it with that day.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function scheduled(League $league, CarbonImmutable $day, string $espnId): ?array
+    {
+        foreach ($this->scoreboard($league, $day)['games'] as $game) {
+            if ($game['espn_id'] === $espnId) {
+                return $game;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return array{games: list<array<string, mixed>>, meta: array{season_year: ?int, season_type: ?int, week: ?int, date: ?string}}
+     */
+    private function scoreboard(League $league, CarbonImmutable $day): array
+    {
+        return Scoreboard::games($this->espn->cached(
+            $this->scoreboardKey($league, $day),
+            $this->scoreboardUrl($league, $day),
+            (int) config('analysis.ttl.scoreboard'),
+        ));
+    }
+
+    private function scoreboardKey(League $league, CarbonImmutable $day): string
+    {
+        return "sb:{$league->sport}:{$day->format('Ymd')}";
+    }
+
+    /**
+     * Only the games played on the day asked for: ESPN answers any college
+     * football day with every bowl of the postseason.
+     *
+     * @param  list<array<string, mixed>>  $games
+     * @return list<array<string, mixed>>
+     */
+    private static function playedOn(array $games, CarbonImmutable $day): array
+    {
+        return array_values(array_filter(
+            $games,
+            fn (array $g) => Day::iso(Day::parse($g['start_time'])) === $day->format('Y-m-d'),
+        ));
+    }
+
     public function scoreboardUrl(League $league, CarbonImmutable $day): string
     {
         $date = $day->format('Ymd');
@@ -196,18 +281,8 @@ class AnalysisCenter
     private function context(League $league, CarbonImmutable $day, ?array $only = null): array
     {
         $ttl = (array) config('analysis.ttl');
-        $payload = $this->espn->cached(
-            "sb:{$league->sport}:{$day->format('Ymd')}",
-            $this->scoreboardUrl($league, $day),
-            (int) $ttl['scoreboard'],
-        );
-        $parsed = Scoreboard::games($payload);
-        // ESPN answers any college football day with every bowl of the
-        // postseason: keep only the games played on the day asked for.
-        $games = array_values(array_filter(
-            $parsed['games'],
-            fn (array $g) => Day::iso(Day::parse($g['start_time'])) === $day->format('Y-m-d'),
-        ));
+        $parsed = $this->scoreboard($league, $day);
+        $games = self::playedOn($parsed['games'], $day);
         $teamIds = [];
         foreach ($games as $g) {
             $teamIds[] = $g['home']['id'];
@@ -499,7 +574,7 @@ class AnalysisCenter
     /**
      * @param  array<string, mixed>  $ctx
      * @param  array<string, mixed>  $game
-     * @param  array{id: string, abbr: string, name: string, record: string, home_record: string, road_record: string}  $side
+     * @param  array{id: string, abbr: string, name: string, location: string, record: string, home_record: string, road_record: string}  $side
      * @param  array<string, array{played: array<string, list<string>>, starters: array<string, list<string>>, athletes: array<string, array{0: string, 1: string, 2: string}>}>|null  $boxes
      * @return array<string, mixed>
      */

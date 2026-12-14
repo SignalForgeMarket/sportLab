@@ -485,16 +485,34 @@ export function Card({
 export const COLS =
     'grid grid-cols-[minmax(76px,0.9fr)_minmax(150px,2fr)_minmax(118px,1.1fr)_minmax(58px,0.8fr)_minmax(52px,0.8fr)_minmax(72px,1fr)_minmax(44px,0.7fr)_minmax(84px,1fr)_minmax(42px,0.7fr)_minmax(42px,0.7fr)_minmax(48px,0.7fr)_minmax(56px,0.9fr)_minmax(64px,0.8fr)] items-center gap-3';
 
+/** Green for the better of two numbers; with low, the smaller one is better. */
+export function betterTone(
+    a: number | null,
+    b: number | null,
+    low = false,
+): string {
+    return a != null && b != null && (low ? a < b : a > b)
+        ? 'text-emerald-400 font-semibold'
+        : 'text-slate-200';
+}
+
+/** Points for minus points against, per game. */
+export function pointsDiff(team: Team): { text: string; tone: string } {
+    if (team.points_for == null || team.points_against == null) {
+        return { text: '—', tone: 'text-slate-500' };
+    }
+
+    const diff = team.points_for - team.points_against;
+
+    return {
+        text: `${diff > 0 ? '+' : ''}${diff.toFixed(1)}`,
+        tone: diff >= 0 ? 'text-emerald-400' : 'text-red-400',
+    };
+}
+
 export function TeamRow({ team, opponent }: { team: Team; opponent: Team }) {
     const { t } = useT();
-    const diff =
-        team.points_for != null && team.points_against != null
-            ? team.points_for - team.points_against
-            : null;
-    const better = (a: number | null, b: number | null, low = false) =>
-        a != null && b != null && (low ? a < b : a > b)
-            ? 'text-emerald-400 font-semibold'
-            : 'text-slate-200';
+    const diff = pointsDiff(team);
 
     return (
         <div className={`${COLS} px-4 py-2 text-sm`}>
@@ -529,7 +547,7 @@ export function TeamRow({ team, opponent }: { team: Team; opponent: Team }) {
                 <LastFive team={team} />
             </div>
             <div
-                className={`tabular-nums ${better(team.points_for, opponent.points_for)}`}
+                className={`tabular-nums ${betterTone(team.points_for, opponent.points_for)}`}
             >
                 {num(team.points_for)}
                 <div>
@@ -541,7 +559,7 @@ export function TeamRow({ team, opponent }: { team: Team; opponent: Team }) {
                 </div>
             </div>
             <div
-                className={`tabular-nums ${better(team.points_against, opponent.points_against, true)}`}
+                className={`tabular-nums ${betterTone(team.points_against, opponent.points_against, true)}`}
             >
                 {num(team.points_against)}
                 <div>
@@ -552,13 +570,7 @@ export function TeamRow({ team, opponent }: { team: Team; opponent: Team }) {
                     />
                 </div>
             </div>
-            <div
-                className={`tabular-nums ${diff == null ? 'text-slate-500' : diff >= 0 ? 'text-emerald-400' : 'text-red-400'}`}
-            >
-                {diff == null
-                    ? '—'
-                    : `${diff > 0 ? '+' : ''}${diff.toFixed(1)}`}
-            </div>
+            <div className={`tabular-nums ${diff.tone}`}>{diff.text}</div>
             <div>
                 <TopInjury team={team} />
             </div>
