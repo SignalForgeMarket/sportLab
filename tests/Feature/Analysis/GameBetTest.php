@@ -149,3 +149,89 @@ it('is for administrators only', function () {
     $this->postJson('/analysis/bets', BET_GAME)->assertForbidden();
     $this->deleteJson('/analysis/bets', BET_GAME)->assertForbidden();
 });
+
+it('puts the main prices of each game in the export', function () {
+    $key = '26DEC06MIABUF';
+    fakeKalshi([KALSHI.'/events?tickers=*' => Http::response(['events' => [
+        ['event_ticker' => "KXNFLSPREAD-{$key}", 'title' => 'Miami vs Buffalo: Spread', 'markets' => [
+            market("KXNFLSPREAD-{$key}-BUF4", 'Buffalo wins by over 3.5 points', '0.5200', '0.5000') + ['volume_fp' => '120.50'],
+            market("KXNFLSPREAD-{$key}-BUF28", 'Buffalo wins by over 27.5 points', '0.0600', '0.9500'),
+        ]],
+        ['event_ticker' => "KXNFLGAME-{$key}", 'title' => 'Miami vs Buffalo', 'markets' => [
+            market("KXNFLGAME-{$key}-MIA", 'Miami', '0.0500', '1.0000'),
+            market("KXNFLGAME-{$key}-BUF", 'Buffalo', '0.9600', '0.0500'),
+        ]],
+    ]])]);
+
+    $market = $this->actingAs($this->ana)
+        ->getJson('/analysis/export/download?day=2026-12-06&sports[]=football/nfl')
+        ->assertOk()
+        ->json('leagues.0.games.0.market');
+
+    expect($market['status'])->toBe('ok')
+        ->and($market['partial'])->toBeFalse()
+        ->and($market['as_of'])->toStartWith('2026-12-06')
+        ->and(array_column($market['groups'], 'title'))->toBe(['Winner', 'Spread'])
+        // The winner is always there; a missing offer is null, not zero.
+        ->and($market['groups'][0]['bets'])->toHaveCount(2)
+        ->and($market['groups'][0]['bets'][0]['no'])->toBeNull()
+        ->and($market['groups'][0]['bets'][0]['implied_pct'])->toBeNull()
+        // The line that is almost decided is left out.
+        ->and($market['groups'][1]['bets'])->toHaveCount(1)
+        ->and($market['groups'][1]['bets'][0])->toEqual([
+            'ticker' => "KXNFLSPREAD-{$key}-BUF4",
+            'bet' => 'Buffalo wins by over 3.5 points',
+            'team' => 'home',
+            'yes' => ['price' => 52, 'odds' => 1.92, 'break_even_pct' => 53.75],
+            'no' => ['price' => 50, 'odds' => 2, 'break_even_pct' => 51.75],
+            'implied_pct' => 51,
+            'volume' => 120.5,
+        ]);
+});
+
+it('exports the games without prices when Kalshi does not answer', function (string $read) {
+    fakeKalshi([KALSHI.$read => Http::response('x', 500)]);
+
+    $this->actingAs($this->ana)
+        ->getJson('/analysis/export/download?day=2026-12-06&sports[]=football/nfl')
+        ->assertOk()
+        ->assertJsonPath('games_count', 1)
+        ->assertJsonPath('leagues.0.games.0.market.status', 'unavailable')
+        ->assertJsonPath('leagues.0.games.0.market.groups', []);
+})->with([
+    'no list of games' => '/events?series_ticker=*',
+    'no prices' => '/events?tickers=*',
+]);
+
+it('does not export the prices of the game of another day', function () {
+    fakeKalshi([
+        KALSHI.'/milestones*' => Http::response(['milestones' => [['start_date' => '2026-12-07T18:00:00Z', 'related_event_tickers' => []]]]),
+    ], '26DEC07MIABUF');
+
+    $this->actingAs($this->ana)
+        ->getJson('/analysis/export/download?day=2026-12-06&sports[]=football/nfl')
+        ->assertJsonPath('leagues.0.games.0.market.status', 'not_listed');
+});
+
+it('matches a game by the names in the export when the codes differ', function () {
+    $home = F::competitor('1', 'BUF', 'home');
+    $away = F::competitor('2', 'MIA', 'away');
+    $home['team']['location'] = 'Buffalo';
+    $away['team']['location'] = 'Miami';
+    fakeKalshi([
+        F::SITE.'/football/nfl/scoreboard*' => Http::response(F::scoreboard([F::event('401', '2026-12-06T18:00Z', $home, $away)])),
+        KALSHI.'/events?tickers=*' => Http::response(['events' => [
+            ['event_ticker' => 'KXNFLGAME-26DEC06XXXYYY', 'title' => 'Miami vs Buffalo', 'markets' => [
+                market('KXNFLGAME-26DEC06XXXYYY-XXX', 'Miami', '0.3000', '0.7100'),
+                market('KXNFLGAME-26DEC06XXXYYY-YYY', 'Buffalo', '0.7000', '0.3100'),
+            ]],
+        ]]),
+    ], '26DEC06XXXYYY');
+
+    $market = $this->actingAs($this->ana)
+        ->getJson('/analysis/export/download?day=2026-12-06&sports[]=football/nfl')
+        ->json('leagues.0.games.0.market');
+
+    expect($market['status'])->toBe('ok')
+        ->and(array_column($market['groups'][0]['bets'], 'team'))->toBe(['away', 'home']);
+});

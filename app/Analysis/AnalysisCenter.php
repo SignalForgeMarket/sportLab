@@ -600,6 +600,7 @@ class AnalysisCenter
         return [
             'id' => $side['id'],
             'abbr' => $side['abbr'],
+            'location' => $side['location'], // GameMatcher reads it in the export
             'name' => $side['name'],
             'home' => $home,
             'elo_rank' => $rating?->rank,
