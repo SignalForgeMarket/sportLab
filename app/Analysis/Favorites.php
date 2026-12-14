@@ -24,7 +24,7 @@ class Favorites
      */
     public function day(CarbonImmutable $day, User $viewer): array
     {
-        /** @var array<string, array<string, list<array{id: int, name: string}>>> $fans */
+        /** @var array<string, array<string, list<array{id: int, name: string, bet: array<string, mixed>|null}>>> $fans */
         $fans = [];
         $marks = GameMark::query()
             ->with('user:id,name')
@@ -32,7 +32,7 @@ class Favorites
             ->orderBy('id')
             ->get();
         foreach ($marks as $mark) {
-            $fans[$mark->sport][$mark->espn_id][] = ['id' => $mark->user->id, 'name' => $mark->user->name];
+            $fans[$mark->sport][$mark->espn_id][] = ['id' => $mark->user->id, 'name' => $mark->user->name, 'bet' => $mark->bet()];
         }
 
         $leagues = [];
@@ -55,8 +55,11 @@ class Favorites
             $data['games'] = array_map(function (array $g) use ($fans, $sport, $viewer) {
                 $by = $fans[$sport][$g['espn_id']];
 
+                $own = array_search($viewer->id, array_column($by, 'id'), true);
+
                 return $g + [
-                    'marked' => in_array($viewer->id, array_column($by, 'id'), true),
+                    'marked' => $own !== false,
+                    'bet' => $own === false ? null : $by[$own]['bet'],
                     'favorited_by' => $by,
                 ];
             }, $data['games']);

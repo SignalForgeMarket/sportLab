@@ -7,6 +7,7 @@ use App\Analysis\Export;
 use App\Analysis\Favorites;
 use App\Analysis\League;
 use App\Analysis\Support\Day;
+use App\Models\GameMark;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -48,7 +49,10 @@ class AnalysisCenterController extends Controller
         Favorites::fillDay($league, $day, array_column($out['games'], 'espn_id'));
         $marked = $this->marks($request, $league);
         $out['games'] = array_map(
-            fn (array $g) => $g + ['marked' => isset($marked[$g['espn_id']])],
+            fn (array $g) => $g + [
+                'marked' => isset($marked[$g['espn_id']]),
+                'bet' => ($marked[$g['espn_id']] ?? null)?->bet(),
+            ],
             $out['games'],
         );
 
@@ -152,7 +156,7 @@ class AnalysisCenterController extends Controller
     }
 
     /**
-     * @return array<string, true>
+     * @return array<string, GameMark> by ESPN id
      */
     private function marks(Request $request, League $league): array
     {
@@ -160,8 +164,8 @@ class AnalysisCenterController extends Controller
         $user = $request->user();
 
         $marked = [];
-        foreach ($user->gameMarks()->where('sport', $league->sport)->pluck('espn_id') as $id) {
-            $marked[(string) $id] = true;
+        foreach ($user->gameMarks()->where('sport', $league->sport)->get() as $mark) {
+            $marked[$mark->espn_id] = $mark;
         }
 
         return $marked;
