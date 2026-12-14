@@ -499,11 +499,39 @@ it('refuses an export with no league or an unknown one', function () {
     $this->getJson('/analysis/export/download?sports[]=football/xfl')->assertUnprocessable();
 });
 
-it('renders the export page with every league', function () {
+it('offers for the export only the leagues with games on the day', function () {
+    $game = fn (string $id, string $time) => F::event($id, $time, F::competitor('1', 'AAA', 'home'), F::competitor('2', 'BBB', 'away'));
+    Http::fake([
+        F::SITE.'/football/nfl/scoreboard*' => Http::response(F::scoreboard([
+            $game('401', '2026-12-06T18:00Z'),
+            $game('402', '2026-12-06T21:25Z'),
+        ], 2026, 2, 14)),
+        // ESPN sends a bowl of another day: the league has no games today.
+        F::SITE.'/football/college-football/scoreboard*' => Http::response(F::scoreboard([$game('901', '2026-12-15T22:30Z')], 2026, 3, 1)),
+        F::SITE.'/hockey/nhl/scoreboard*' => Http::response('x', 500),
+        F::SITE.'/soccer/eng.1/scoreboard*' => Http::response(F::scoreboard([$game('8001', '2026-12-06T15:00Z')], 2026, 1)),
+        '*/scoreboard*' => Http::response(F::scoreboard([], 2026, 2)),
+    ]);
+
+    $this->getJson('/analysis/export/leagues?day=2026-12-06')
+        ->assertOk()
+        ->assertExactJson([
+            'leagues' => [
+                ['sport' => 'football/nfl', 'label' => 'NFL', 'category' => 'football', 'games' => 2],
+                ['sport' => 'soccer/eng.1', 'label' => League::get('soccer/eng.1')->label(), 'category' => 'soccer', 'games' => 1],
+            ],
+            'failed' => ['NHL'],
+        ]);
+    // Only the scoreboards are read, one per league.
+    Http::assertSentCount(count(League::all()));
+
+    $this->getJson('/analysis/export/leagues?day=tomorrow')->assertUnprocessable();
+});
+
+it('renders the export page', function () {
     $this->get('/analysis/export')
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('analysis/export')
-            ->where('today', '2026-12-06')
-            ->has('leagues', count(League::all())));
+            ->where('today', '2026-12-06'));
 });

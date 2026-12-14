@@ -101,9 +101,20 @@ class AnalysisCenterController extends Controller
     public function exportPage(): Response
     {
         return Inertia::render('analysis/export', [
-            'leagues' => AnalysisCenter::leagueTabs(),
             'today' => Day::today()->format('Y-m-d'),
         ]);
+    }
+
+    /**
+     * GET /analysis/export/leagues?day= — the leagues with games on one day,
+     * the ones the export page offers.
+     */
+    public function exportLeagues(Request $request): JsonResponse
+    {
+        $data = $request->validate(['day' => ['nullable', 'date_format:Y-m-d']]);
+        $day = isset($data['day']) ? (Day::parse((string) $data['day']) ?? Day::today()) : Day::today();
+
+        return response()->json($this->center->leaguesOn($day));
     }
 
     /**

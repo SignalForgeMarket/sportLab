@@ -23,6 +23,7 @@ Route::middleware(['auth', 'verified', EnsureAdmin::class])->group(function () {
     Route::get('analysis/favorites', [AnalysisCenterController::class, 'favoritesPage'])->name('analysis.favorites');
     Route::get('analysis/favorites/games', [AnalysisCenterController::class, 'favoriteGames'])->name('analysis.favorites.games');
     Route::get('analysis/export', [AnalysisCenterController::class, 'exportPage'])->name('analysis.export');
+    Route::get('analysis/export/leagues', [AnalysisCenterController::class, 'exportLeagues'])->name('analysis.export.leagues');
     Route::get('analysis/export/download', [AnalysisCenterController::class, 'exportDownload'])->name('analysis.export.download');
     Route::get('analysis/{category}', [AnalysisCenterController::class, 'page'])
         ->whereIn('category', AnalysisCenter::CATEGORIES)
