@@ -25,6 +25,7 @@ import type {
 import { HttpError, requestJson } from '@/lib/http';
 import { analysis } from '@/routes';
 import { games as favoriteGames } from '@/routes/analysis/favorites';
+import betsRoute from '@/routes/analysis/bets';
 import marksRoute from '@/routes/analysis/marks';
 
 type Selected = { sport: string; category: string; espnId: string };
@@ -161,6 +162,19 @@ export default function FavoritesPage({ today }: { today: string }) {
         });
     };
 
+    // Only the signed-in user's own bet: the star stays.
+    const removeBet = (league: Day, game: Game) => {
+        setError(null);
+        setStar(league.sport, game.espn_id, true, null);
+        requestJson(betsRoute.destroy.url(), 'delete', {
+            sport: league.sport,
+            espn_id: game.espn_id,
+        }).catch(() => {
+            setStar(league.sport, game.espn_id, true, game.bet ?? null);
+            setError('Failed to save the bet.');
+        });
+    };
+
     return (
         <>
             <Head title={`${t('Favorites')} · ${t('Analysis Center')}`} />
@@ -235,6 +249,7 @@ export default function FavoritesPage({ today }: { today: string }) {
                                     }
                                     onToggle={() => toggle(league, g)}
                                     onBets={() => openBets(league, g)}
+                                    onRemoveBet={() => removeBet(league, g)}
                                 />
                             )),
                         )}
