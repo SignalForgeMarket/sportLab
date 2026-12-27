@@ -80,6 +80,7 @@ export function FavoriteCard({
     onDetails,
     onToggle,
     onBets,
+    onRemoveBet,
 }: {
     game: Game;
     league: string;
@@ -87,6 +88,8 @@ export function FavoriteCard({
     onDetails: () => void;
     onToggle: () => void;
     onBets: () => void;
+    /** Removes the signed-in user's own bet; the star stays. */
+    onRemoveBet: () => void;
 }) {
     const { t, language } = useT();
     const marked = g.marked === true;
@@ -154,7 +157,20 @@ export function FavoriteCard({
                                     >
                                         {title}
                                     </span>
-                                    <BetPrice bet={bet} />
+                                    <span className="flex shrink-0 items-center gap-1.5">
+                                        <BetPrice bet={bet} />
+                                        {id === userId ? (
+                                            <button
+                                                type="button"
+                                                aria-label={t('Remove bet')}
+                                                title={t('Remove bet')}
+                                                onClick={onRemoveBet}
+                                                className="rounded-md border border-slate-700 px-2 py-1 text-sm leading-none text-slate-400 hover:border-red-700 hover:text-red-300"
+                                            >
+                                                ✕
+                                            </button>
+                                        ) : null}
+                                    </span>
                                 </div>
                             </li>
                         ))}
