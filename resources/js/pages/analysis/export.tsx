@@ -8,18 +8,12 @@ import { Check, Copy, Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { shiftDay, shortDate, useT } from '@/components/analysis/i18n';
 import { SPORTS } from '@/components/analysis/sports';
-import type { LeagueTab } from '@/components/analysis/types';
+import type { DayLeagues, LeagueTab } from '@/components/analysis/types';
 import { useClipboard } from '@/hooks/use-clipboard';
 import { HttpError, requestJson } from '@/lib/http';
 import { analysis } from '@/routes';
 import { exportMethod } from '@/routes/analysis';
 import { download, leagues as exportLeagues } from '@/routes/analysis/export';
-
-// The leagues with games on one day, and the ones ESPN did not answer for.
-type DayLeagues = {
-    leagues: (LeagueTab & { games: number })[];
-    failed: string[];
-};
 
 type ExportFile = {
     date: string;
@@ -32,13 +26,13 @@ type ExportFile = {
 // What to ask the AI, one translated paragraph each. The field names are the
 // ones of the file (app/Analysis/Export.php explains them in "about").
 const PROMPT = [
-    'I am attaching a JSON file with the games of the day, the data our Analysis Center has on each one, and the current Kalshi prices (market). The about section explains every field: read it first. Find the bet with the best value of the day: the one where the real chance is furthest above what the price asks for, not simply the most likely winner.',
-    '1. Use only games with state pre and market.status ok, and only the bets and prices in the file. Do not invent prices or data. Say which games you left out and why.',
-    '2. For each bet you consider, start from the chance the market gives (implied_pct; for no, 100 minus it) and move it only for concrete reasons in the data: attack and defense, scoring by period, injuries, rest, home or away, recent form, what is at stake, weather. The market already knows the public facts, so a big difference needs strong evidence.',
-    '3. Check both sides, yes and no, of the winner, the spreads, the totals and the other groups. Edge = your chance − break_even_pct of that side (it already includes the estimated fee). Discard an edge under 3 points, and be wary of low volume, partial data and early-season averages.',
-    '4. Give me a table with your top 3, at most one bet per game, ordered by edge and by how solid the evidence is: game, bet and side, price, odds, market chance, your chance (with a range), break-even, edge and confidence (high, medium, low).',
-    '5. For each pick, cite the exact data behind it, the strongest argument against it, and the highest price at which it still has value. Then say which one is the best offer and which of the three is the safest.',
-    'If fewer than three bets have real value, give fewer. If none does, say clearly that there is no good offer today instead of forcing a pick.',
+    'You are a sports analyst and a professional bettor. As an analyst, you read the statistics in depth and do not get carried away by the name of a team. As a bettor, you protect the money: you only bet when the price is worth it, and you would rather not bet than force a bet.',
+    'I am attaching the games of the day with their statistics and the Kalshi prices. Read the about section first: it explains every field. Work in this order:',
+    '1. As an analyst, choose the game. Without looking at the prices, find the exclusive games: the ones where several statistics clearly point to the same side (Elo rank, attack and defense, home or away, last 5, absences, rest and what each team is playing for).',
+    '2. As a bettor, choose the bet. Only in those games, go through every market in the file, yes and no, and find the bets that cost 60¢ or less (1.67x or more) and fit what the statistics say. If the winner is expensive, do not drop the game: look in all its other markets, whatever they are.',
+    '3. Cheap does not mean good. Discard the bet if the chance you give it is not above its break_even_pct.',
+    'Use only games with state pre and market.status ok. Do not invent data or prices.',
+    'Give me at most 3 bets, one per game, the best first: game, bet and side, price (¢ and x), your chance, the 2 or 3 facts that support it and the biggest risk. Be clear and direct, one professional to another. If none qualifies, tell me: "There is no bet today".',
 ];
 
 const STORAGE_KEY = 'analysis-export-choices';
@@ -140,7 +134,8 @@ export default function ExportPage({ today }: { today: string }) {
             const body = await requestJson<ExportFile>(
                 `${download.url()}?${query.toString()}`,
             );
-            const blob = new Blob([JSON.stringify(body, null, 2)], {
+            // Without indentation: a third of the size for the AI to read.
+            const blob = new Blob([JSON.stringify(body)], {
                 type: 'application/json',
             });
             const link = document.createElement('a');

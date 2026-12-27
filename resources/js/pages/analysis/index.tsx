@@ -1,4 +1,5 @@
-// Analysis Center: an admin reads every game of one league on one day
+// Analysis Center: an admin reads every game of one league or of
+// all the leagues of a sport on one day
 // (US Eastern) before deciding which ones to follow. Backed by
 // GET /analysis/games and GET /analysis/games/{espnId}
 // (app/Http/Controllers/AnalysisCenterController.php). Elo is shown only as
@@ -21,6 +22,7 @@ import { streakLength, unevenStakes } from '@/components/analysis/parts';
 import type {
     ChosenBet,
     Day,
+    DayLeagues,
     Game,
     LeagueTab,
 } from '@/components/analysis/types';
@@ -28,31 +30,31 @@ import { HttpError, requestJson } from '@/lib/http';
 import { SPORTS } from '@/components/analysis/sports';
 import { analysis } from '@/routes';
 import { games as gamesRoute } from '@/routes/analysis';
+import { leagues as dayLeagues } from '@/routes/analysis/export';
 import marksRoute from '@/routes/analysis/marks';
 
-type SortKey = 'time' | 'rank_gap' | 'streak' | 'rest';
+type SortKey = 'time' | 'league' | 'rank_gap' | 'streak' | 'rest';
 type FilterKey = 'all' | 'marked' | 'injuries' | 'uneven';
 
 const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(
     SPORTS.map((item) => [item.category, item.title]),
 );
 
-// The last league picked in each sport (local storage).
-const leagueKey = (category: string) => `analysis_league_${category}`;
-
-function storedLeague(category: string, leagues: LeagueTab[]): string | null {
-    const value = window.localStorage.getItem(leagueKey(category));
-
-    return leagues.some((l) => l.sport === value) ? value : null;
-}
-
-// A category with more leagues than this picks its league from a list.
+// The page opens with the games of every league of the sport, and offers only
+// the leagues with games on the day: as buttons, or as a list from this many on.
 const MAX_LEAGUE_BUTTONS = 6;
+
+const ALL = 'all';
+
+// Leagues read at the same time.
+const LOADERS = 3;
+
+// One game of the list, with its league.
+type Row = { key: string; sport: string; league: string; game: Game };
 
 type Props = {
     category: string;
     leagues: LeagueTab[];
-    defaultSport: string;
     today: string;
 };
 
@@ -62,17 +64,18 @@ export default function AnalysisCenter(props: Props) {
     return <SportPage key={props.category} {...props} />;
 }
 
-function SportPage({ category, leagues, defaultSport, today }: Props) {
+function SportPage({ category, leagues, today }: Props) {
     const { t } = useT();
-    const [sport, setSport] = useState(
-        () => storedLeague(category, leagues) ?? defaultSport,
-    );
+    const many = leagues.length > MAX_LEAGUE_BUTTONS;
+    const [sport, setSport] = useState(ALL);
     const [day, setDay] = useState(() => storedDay() ?? today);
-    const [data, setData] = useState<Day | null>(null);
+    // The leagues read so far, by sport.
+    const [days, setDays] = useState<Record<string, Day>>({});
+    const [found, setFound] = useState<DayLeagues | null>(null);
+    const [failed, setFailed] = useState<string[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
     const [betting, setBetting] = useState<string | null>(null);
-    const [marks, setMarks] = useState<string[]>([]);
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState<SortKey>('time');
     const [filter, setFilter] = useState<FilterKey>('all');
@@ -82,107 +85,124 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
 
     useEffect(() => {
         let live = true;
-        requestJson<Day>(gamesRoute.url({ query: { sport, day } }))
-            .then((body) => {
-                if (!live) {
-                    return;
-                }
+        const load = async (key: string) => {
+            const body = await requestJson<Day>(
+                gamesRoute.url({ query: { sport: key, day } }),
+            );
 
-                setData(body);
-                setMarks(
-                    body.games.filter((g) => g.marked).map((g) => g.espn_id),
-                );
-            })
-            .catch((caught: unknown) => {
-                if (live) {
-                    setError(
-                        caught instanceof HttpError && caught.status === 403
-                            ? 'Admin role required.'
-                            : 'Failed to load the games.',
-                    );
+            if (live) {
+                setDays((now) => ({ ...now, [key]: body }));
+            }
+        };
+        const loadAll = async () => {
+            const body = await requestJson<DayLeagues>(
+                dayLeagues.url({ query: { day, category } }),
+            );
+
+            if (!live) {
+                return;
+            }
+
+            setFound(body);
+            setFailed(body.failed);
+            const queue = [...body.leagues];
+            const work = async () => {
+                for (
+                    let next = queue.shift();
+                    live && next;
+                    next = queue.shift()
+                ) {
+                    const { sport: key, label } = next;
+
+                    try {
+                        await load(key);
+                    } catch {
+                        if (live) {
+                            setFailed((now) => [...now, label]);
+                        }
+                    }
                 }
-            });
+            };
+            await Promise.all(Array.from({ length: LOADERS }, work));
+        };
+
+        loadAll().catch((caught: unknown) => {
+            if (live) {
+                setError(
+                    caught instanceof HttpError && caught.status === 403
+                        ? 'Admin role required.'
+                        : 'Failed to load the games.',
+                );
+            }
+        });
 
         return () => {
             live = false;
         };
-    }, [sport, day]);
+    }, [category, day]);
 
     const closePanel = useCallback(() => setSelected(null), []);
     const closeBets = useCallback(() => setBetting(null), []);
 
-    const setBet = (espnId: string, bet: ChosenBet | null) =>
-        setData((current) =>
-            current
+    const update = (row: Row, change: Partial<Game>) =>
+        setDays((now) => {
+            const league = now[row.sport];
+
+            return league
                 ? {
-                      ...current,
-                      games: current.games.map((g) =>
-                          g.espn_id === espnId ? { ...g, bet } : g,
-                      ),
+                      ...now,
+                      [row.sport]: {
+                          ...league,
+                          games: league.games.map((g) =>
+                              g.espn_id === row.game.espn_id
+                                  ? { ...g, ...change }
+                                  : g,
+                          ),
+                      },
                   }
-                : current,
-        );
+                : now;
+        });
 
     const reset = () => {
-        setData(null);
+        setDays({});
+        setFound(null);
+        setFailed([]);
         setError(null);
         closePanel();
         closeBets();
-    };
-
-    const changeSport = (next: string) => {
-        if (next !== sport) {
-            window.localStorage.setItem(leagueKey(category), next);
-            setSport(next);
-            reset();
-        }
     };
 
     const pickDay = (next: string) => {
         if (next && next !== day) {
             storeDay(next);
             setDay(next);
+            // Another day has other leagues.
+            setSport(ALL);
             reset();
         }
     };
 
-    const toggleMark = (game: Game) => {
-        const espnId = game.espn_id;
-        const marked = marks.includes(espnId);
-        const bet = game.bet ?? null;
+    const toggleMark = (row: Row) => {
+        const { game } = row;
+        const marked = game.marked === true;
+        const mark = { sport: row.sport, espn_id: game.espn_id };
         setError(null);
 
         // A favorite is a game the user is going to bet on: choose the bet now.
         if (!marked && game.state !== 'post') {
-            setBetting(espnId);
+            setBetting(row.key);
         }
 
         // The bet goes away with the star.
-        if (marked) {
-            setBet(espnId, null);
-        }
-
-        setMarks((current) =>
-            marked
-                ? current.filter((id) => id !== espnId)
-                : [...current, espnId],
-        );
+        update(row, { marked: !marked, bet: null });
         requestJson(
             marked ? marksRoute.destroy.url() : marksRoute.store.url(),
             marked ? 'delete' : 'post',
-            marked
-                ? { sport, espn_id: espnId }
-                : { sport, espn_id: espnId, day },
+            marked ? mark : { ...mark, day },
         ).catch(() => {
-            setMarks((current) =>
-                marked
-                    ? [...current, espnId]
-                    : current.filter((id) => id !== espnId),
-            );
+            update(row, { marked, bet: game.bet ?? null });
 
-            if (marked) {
-                setBet(espnId, bet);
-            } else {
+            if (!marked) {
                 closeBets();
             }
 
@@ -190,15 +210,42 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
         });
     };
 
-    const all = useMemo(() => data?.games ?? [], [data]);
-    const bettingGame = all.find((g) => g.espn_id === betting);
+    // Every game read, in the order of the leagues.
+    const all = useMemo<Row[]>(
+        () =>
+            leagues.flatMap((l) =>
+                (days[l.sport]?.games ?? []).map((game) => ({
+                    key: `${l.sport}:${game.espn_id}`,
+                    sport: l.sport,
+                    league: l.label,
+                    game,
+                })),
+            ),
+        [days, leagues],
+    );
+    const bettingRow = all.find((row) => row.key === betting);
+    const selectedRow = all.find((row) => row.key === selected);
+    const mixed = sport === ALL;
+    const offered = found?.leagues ?? [];
+    const single = offered.length === 1;
+    const total = offered.reduce((sum, l) => sum + l.games, 0);
+    const pending =
+        found === null ||
+        found.leagues.some(
+            (l) =>
+                (mixed || l.sport === sport) &&
+                !days[l.sport] &&
+                !failed.includes(l.label),
+        );
+    const shown = mixed ? all : all.filter((row) => row.sport === sport);
 
     const games = useMemo(() => {
-        let rows = all;
+        let rows =
+            sport === ALL ? all : all.filter((row) => row.sport === sport);
         const needle = search.trim().toLowerCase();
 
         if (needle) {
-            rows = rows.filter((g) =>
+            rows = rows.filter(({ game: g }) =>
                 [g.away.name, g.away.abbr, g.home.name, g.home.abbr].some(
                     (text) => text.toLowerCase().includes(needle),
                 ),
@@ -206,19 +253,19 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
         }
 
         if (filter === 'marked') {
-            rows = rows.filter((g) => marks.includes(g.espn_id));
+            rows = rows.filter(({ game: g }) => g.marked === true);
         }
 
         if (filter === 'injuries') {
             rows = rows.filter(
-                (g) =>
+                ({ game: g }) =>
                     g.away.top_injury?.importance === 'high' ||
                     g.home.top_injury?.importance === 'high',
             );
         }
 
         if (filter === 'uneven') {
-            rows = rows.filter((g) => unevenStakes(g) != null);
+            rows = rows.filter(({ game: g }) => unevenStakes(g) != null);
         }
 
         const sorted = [...rows];
@@ -227,13 +274,22 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                 ? Math.abs(g.away.elo_rank - g.home.elo_rank)
                 : -1;
 
+        // One league comes sorted from ESPN; several have to be mixed.
+        if (sort === 'time' && sport === ALL) {
+            sorted.sort((a, b) =>
+                (a.game.start_time ?? '~').localeCompare(
+                    b.game.start_time ?? '~',
+                ),
+            );
+        }
+
         if (sort === 'rank_gap') {
-            sorted.sort((a, b) => gap(b) - gap(a));
+            sorted.sort((a, b) => gap(b.game) - gap(a.game));
         }
 
         if (sort === 'streak') {
             sorted.sort(
-                (a, b) =>
+                ({ game: a }, { game: b }) =>
                     Math.max(streakLength(b.away), streakLength(b.home)) -
                     Math.max(streakLength(a.away), streakLength(a.home)),
             );
@@ -241,14 +297,14 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
 
         if (sort === 'rest') {
             sorted.sort(
-                (a, b) =>
+                ({ game: a }, { game: b }) =>
                     Math.max(b.away.rest_days ?? 0, b.home.rest_days ?? 0) -
                     Math.max(a.away.rest_days ?? 0, a.home.rest_days ?? 0),
             );
         }
 
         return sorted;
-    }, [all, search, filter, sort, marks]);
+    }, [all, sport, search, filter, sort]);
 
     const chip = (active: boolean) =>
         `rounded-lg border px-3 py-1.5 text-sm ${
@@ -280,30 +336,44 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                     </div>
                 </div>
 
-                {leagues.length > MAX_LEAGUE_BUTTONS ? (
+                {many ? (
                     <select
                         aria-label={t('League')}
                         value={sport}
-                        onChange={(event) => changeSport(event.target.value)}
+                        onChange={(event) => setSport(event.target.value)}
                         className={`${control} max-w-sm`}
                     >
-                        {leagues.map((l) => (
+                        <option value={ALL}>
+                            {t('All leagues')}
+                            {found ? ` (${total})` : ''}
+                        </option>
+                        {offered.map((l) => (
                             <option key={l.sport} value={l.sport}>
-                                {l.label}
+                                {l.label} ({l.games})
                             </option>
                         ))}
                     </select>
                 ) : (
                     <div className="flex flex-wrap gap-2">
-                        {leagues.map((l) => (
+                        {offered.length > 0 && !single ? (
+                            <button
+                                type="button"
+                                aria-pressed={mixed}
+                                onClick={() => setSport(ALL)}
+                                className={chip(mixed)}
+                            >
+                                {t('All leagues')} ({total})
+                            </button>
+                        ) : null}
+                        {offered.map((l) => (
                             <button
                                 key={l.sport}
                                 type="button"
-                                aria-pressed={sport === l.sport}
-                                onClick={() => changeSport(l.sport)}
-                                className={chip(sport === l.sport)}
+                                aria-pressed={single || sport === l.sport}
+                                onClick={() => setSport(l.sport)}
+                                className={chip(single || sport === l.sport)}
                             >
-                                {l.label}
+                                {l.label} ({l.games})
                             </button>
                         ))}
                     </div>
@@ -325,6 +395,11 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                         className={control}
                     >
                         <option value="time">{t('Sort: kickoff time')}</option>
+                        {mixed && !single ? (
+                            <option value="league">
+                                {t('Sort: by league')}
+                            </option>
+                        ) : null}
                         <option value="rank_gap">
                             {t('Largest Elo rank gap')}
                         </option>
@@ -356,33 +431,45 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                         {t(error)}
                     </div>
                 ) : null}
-                {!data && !error ? (
+                {pending && !error ? (
                     <p className="text-sm text-slate-400">
                         {t('Loading the games.')}
                     </p>
                 ) : null}
-                {data && all.length === 0 ? (
+                {!pending &&
+                !error &&
+                shown.length === 0 &&
+                failed.length === 0 ? (
                     <p className="text-sm text-slate-400">
                         {t('No games on this day.')}
                     </p>
                 ) : null}
-                {all.length > 0 && games.length === 0 ? (
+                {!pending && shown.length > 0 && games.length === 0 ? (
                     <p className="text-sm text-slate-400">
                         {t('No games match the filters.')}
                     </p>
                 ) : null}
 
+                {failed.length > 0 ? (
+                    <p className="text-sm text-amber-300">
+                        {t('Could not be read:')} {failed.join(', ')}.
+                    </p>
+                ) : null}
+
                 {games.length > 0 ? (
                     <GameTable soccer={soccer}>
-                        {games.map((g) => (
+                        {games.map((row) => (
                             <GameCard
-                                key={g.espn_id}
-                                game={g}
-                                selected={selected === g.espn_id}
-                                marked={marks.includes(g.espn_id)}
-                                onAnalyze={() => setSelected(g.espn_id)}
-                                onToggle={() => toggleMark(g)}
-                                onBets={() => setBetting(g.espn_id)}
+                                key={row.key}
+                                game={row.game}
+                                league={
+                                    mixed && !single ? row.league : undefined
+                                }
+                                selected={selected === row.key}
+                                marked={row.game.marked === true}
+                                onAnalyze={() => setSelected(row.key)}
+                                onToggle={() => toggleMark(row)}
+                                onBets={() => setBetting(row.key)}
                             />
                         ))}
                     </GameTable>
@@ -395,26 +482,26 @@ function SportPage({ category, leagues, defaultSport, today }: Props) {
                     )}
                 </p>
 
-                {bettingGame ? (
+                {bettingRow ? (
                     <BetsDialog
-                        key={`bets:${bettingGame.espn_id}`}
-                        sport={sport}
+                        key={`bets:${bettingRow.key}`}
+                        sport={bettingRow.sport}
                         day={day}
-                        game={bettingGame}
-                        chosen={bettingGame.bet ?? null}
-                        onChange={(bet) => {
-                            setBet(bettingGame.espn_id, bet);
-                        }}
+                        game={bettingRow.game}
+                        chosen={bettingRow.game.bet ?? null}
+                        onChange={(bet: ChosenBet | null) =>
+                            update(bettingRow, { bet })
+                        }
                         onClose={closeBets}
                     />
                 ) : null}
-                {selected ? (
+                {selectedRow ? (
                     <GameDialog
-                        key={selected}
-                        sport={sport}
+                        key={selectedRow.key}
+                        sport={selectedRow.sport}
                         category={category}
                         day={day}
-                        espnId={selected}
+                        espnId={selectedRow.game.espn_id}
                         onClose={closePanel}
                     />
                 ) : null}

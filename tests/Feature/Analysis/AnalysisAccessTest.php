@@ -49,7 +49,7 @@ it('gives each sport its own page with only its leagues', function (string $cate
         ->assertInertia(fn (Assert $page) => $page
             ->component('analysis/index')
             ->where('category', $category)
-            ->where('defaultSport', $first)
+            ->where('leagues.0.sport', $first)
             ->has('leagues', $count)
             ->where('leagues', fn ($leagues) => collect($leagues)->every(fn ($l) => $l['category'] === $category)));
 })->with([
@@ -74,7 +74,7 @@ it('renders the sport page with the shared props', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('analysis/index')
-            ->where('defaultSport', 'football/nfl')
+            ->where('leagues.0.sport', 'football/nfl')
             ->where('today', '2026-12-05')
             ->where('leagues.0', ['sport' => 'football/nfl', 'label' => 'NFL', 'category' => 'football'])
             ->where('name', config('app.name'))

@@ -24,11 +24,13 @@ class GameBets
     /** The groups shown first, by the end of their series. */
     private const FIRST = ['GAME', 'SPREAD', 'TOTAL', 'TEAMTOTAL', 'BTTS'];
 
-    /**
-     * The bets our data can say something about, by the end of their series:
-     * the full game and its first part (half, or period in hockey).
-     */
-    private const MAIN = [...self::FIRST, '1H', '1HSPREAD', '1HTOTAL', '1P', '1PSPREAD', '1PTOTAL'];
+    /** The other bets about the game or a team in each sport, by the end of their series. */
+    private const MORE = [
+        'soccer' => ['1HBTTS', '2HBTTS', 'FTTS', 'CORNERS', 'TCORNERS', 'SCORE', '1HSCORE'],
+        'football' => ['1HTEAMTOTAL', '1HFT', 'WINMARGIN', 'BOTH', '1HTD', 'FIRSTTDTEAM', 'FG', 'TEAMYDS', 'TEAMSACK', 'DSTTD', 'SFTY', 'OT', 'TIE'],
+        'basketball' => ['1HTEAMTOTAL', 'WINMARGIN', 'OT'],
+        'hockey' => ['F10G', 'OT'],
+    ];
 
     /** Reads sent at the same time when many games are read. */
     private const POOL = 5;
@@ -72,7 +74,7 @@ class GameBets
     }
 
     /**
-     * The main bets (MAIN) of many games of one league, with few reads: the
+     * The bets about the game or a team (teamSeries) of many games of one league, with few reads: the
      * events of several games go in one read, and Kalshi skips the ones it
      * does not have. Same statuses as forGame(). Nothing is cached, so the
      * prices are the ones of this moment.
@@ -80,13 +82,14 @@ class GameBets
      * @param  list<array<string, mixed>>  $games  games of Scoreboard::games()
      * @return array<string, array{status: string, url: ?string, partial: bool, groups: list<Group>}> by ESPN id
      */
-    public function mainForGames(League $league, array $games): array
+    public function teamBetsForGames(League $league, array $games): array
     {
         $series = self::series($league);
         $events = $series === null ? null : $this->events($series);
         $out = [];
         $matches = [];
         $reads = [];
+        $ends = self::teamSeries($league);
         foreach ($games as $game) {
             $id = (string) $game['espn_id'];
             if ($series === null || $events === null) {
@@ -102,11 +105,13 @@ class GameBets
                 $out[$id] = $this->none('not_listed');
             } else {
                 $matches[$id] = $match;
-                $prefix = substr($series, 0, -strlen('GAME'));
-                $key = GameMatcher::key($match['ticker']);
-                foreach (self::MAIN as $end) {
-                    $reads[] = ['game' => $id, 'ticker' => "{$prefix}{$end}-{$key}"];
-                }
+            }
+        }
+        // The winners and the main lines of every game first, in case a later read fails.
+        foreach ($ends as $end) {
+            foreach ($matches as $id => $match) {
+                $prefix = substr((string) $series, 0, -strlen('GAME'));
+                $reads[] = ['game' => (string) $id, 'ticker' => "{$prefix}{$end}-".GameMatcher::key($match['ticker'])];
             }
         }
 
@@ -145,6 +150,28 @@ class GameBets
         }
 
         return $out;
+    }
+
+    /**
+     * The bets our data can say something about, by the end of their series:
+     * the full game, each part of it (halves, quarters or hockey periods) and
+     * the ones of the sport. Not the players: we have no player statistics.
+     *
+     * @return list<string>
+     */
+    private static function teamSeries(League $league): array
+    {
+        $parts = match ($league->periods()) {
+            3 => ['1P', '2P', '3P'],
+            4 => ['1H', '2H', '1Q', '2Q', '3Q', '4Q'],
+            default => ['1H', '2H'],
+        };
+        $out = self::FIRST;
+        foreach ($parts as $part) {
+            array_push($out, $part, "{$part}SPREAD", "{$part}TOTAL");
+        }
+
+        return [...$out, ...(self::MORE[$league->category()] ?? [])];
     }
 
     /** The Kalshi series with the winner of each game of the league. */

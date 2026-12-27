@@ -77,10 +77,10 @@ games + team_ratings + espn_boxes ───────────────�
   that differ from ESPN, taken from SignalForgeMarket. A game that cannot be
   matched for certain shows no bets instead of the bets of another game.
 - **Export**: `app/Analysis/Export.php` puts one day in a JSON file for an AI,
-  with the main Kalshi prices of each game (`app/Analysis/Kalshi/Market.php`:
-  winner, spreads, totals and the first half or period, with decimal odds and
-  the break-even after the fee). Player bets are left out. The page has the
-  prompt that asks the AI for the bet with the best value.
+  with the Kalshi prices of each game (`app/Analysis/Kalshi/Market.php`: every
+  bet about the game or a team, with decimal odds and the break-even after the
+  fee). Player bets are left out. The page has the prompt that asks the AI to
+  pick the game first, from the statistics, and then a bet of 60¢ or less.
 
 ## Access
 

@@ -48,18 +48,18 @@ class AnalysisCenter
     }
 
     /**
-     * The leagues with games on one day, each with how many, and the labels of
+     * The leagues (of one sport, or all) with games on one day, each with how many, and the labels of
      * the leagues whose scoreboard could not be read. It reads only the
      * scoreboards, a few at a time so that their payloads are not all held.
      *
      * @return array{leagues: list<array{sport: string, label: string, category: string, games: int}>, failed: list<string>}
      */
-    public function leaguesOn(CarbonImmutable $day): array
+    public function leaguesOn(CarbonImmutable $day, ?string $category = null): array
     {
         $out = [];
         $failed = [];
         $size = max(1, (int) config('analysis.espn.concurrency', 8));
-        foreach (array_chunk(self::leagueTabs(), $size) as $tabs) {
+        foreach (array_chunk(self::leagueTabs($category), $size) as $tabs) {
             $urls = [];
             foreach ($tabs as $tab) {
                 $league = League::get($tab['sport']);

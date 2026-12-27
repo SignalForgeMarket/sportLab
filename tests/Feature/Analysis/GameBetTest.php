@@ -4,6 +4,7 @@ use App\Models\GameMark;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Tests\Feature\Analysis\EspnFixtures as F;
 
 const KALSHI = 'https://api.elections.kalshi.com/trade-api/v2';
@@ -187,6 +188,31 @@ it('puts the main prices of each game in the export', function () {
             'implied_pct' => 51,
             'volume' => 120.5,
         ]);
+});
+
+it('asks for every market of the teams in the export, and no player market', function () {
+    fakeKalshi();
+
+    $this->actingAs($this->ana)->getJson('/analysis/export/download?day=2026-12-06&sports[]=football/nfl')->assertOk();
+
+    $asked = Http::recorded(fn ($request) => str_contains($request->url(), 'events?tickers='))
+        ->flatMap(fn (array $pair) => explode(',', $pair[0]['tickers']))
+        ->map(fn (string $ticker) => explode('-', $ticker)[0]);
+    expect($asked)->toContain('KXNFLGAME', 'KXNFL2HTOTAL', 'KXNFL4QSPREAD', 'KXNFLWINMARGIN')
+        ->not->toContain('KXNFLTD')
+        ->not->toContain('KXNFL1P');
+});
+
+it('waits as long as Kalshi asks when it limits the reads', function () {
+    Sleep::fake();
+    $limited = Http::response(['error' => ['code' => 'too_many_requests']], 429, ['x-ratelimit-reset' => '2.5']);
+    fakeKalshi([KALSHI.'/events?series_ticker=*' => Http::sequence([$limited, $limited, $limited, $limited])
+        ->push(['cursor' => '', 'events' => [['event_ticker' => 'KXNFLGAME-26DEC06MIABUF', 'title' => 'Miami vs Buffalo']]])]);
+
+    $this->actingAs($this->ana)->getJson('/analysis/bets?'.http_build_query(BET_GAME))->assertJsonPath('status', 'ok');
+
+    Sleep::assertSleptTimes(4);
+    Sleep::assertSlept(fn ($duration) => (int) $duration->totalMilliseconds === 2500, 4);
 });
 
 it('exports the games without prices when Kalshi does not answer', function (string $read) {

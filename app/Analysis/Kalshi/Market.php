@@ -5,8 +5,8 @@ namespace App\Analysis\Kalshi;
 use App\Analysis\League;
 
 /**
- * The market prices of the games in the export: the main Kalshi bets of each
- * game, with the numbers needed to look for value (decimal odds, the chance the
+ * The market prices of the games in the export: the Kalshi bets about each
+ * game or its teams (not the players), with the numbers needed to look for value (decimal odds, the chance the
  * market gives, and the chance each side needs to break even after the fee).
  *
  * @phpstan-import-type Bet from GameBets
@@ -17,10 +17,23 @@ use App\Analysis\League;
  */
 class Market
 {
+    /** Groups with many lines, by the end of their series. */
+    private const LADDERS = '/(SPREAD|TOTAL|SCORE|CORNERS|WINMARGIN|1HFT|1HTD|FG|TEAMYDS|TEAMSACK)$/';
+
     /** Lines of a ladder the market takes as almost decided say nothing. */
     private const LADDER_MIN = 10.0;
 
     private const LADDER_MAX = 90.0;
+
+    /**
+     * The spreads and totals of one part of the game keep only the lines near
+     * the middle: there are dozens, and the file has to fit in an AI chat.
+     */
+    private const PART_LADDERS = '/[1-4][HQP](SPREAD|TOTAL|TEAMTOTAL)$/';
+
+    private const PART_MIN = 25.0;
+
+    private const PART_MAX = 75.0;
 
     public function __construct(private readonly GameBets $bets) {}
 
@@ -30,7 +43,7 @@ class Market
      */
     public function forGames(League $league, array $games): array
     {
-        $found = $this->bets->mainForGames($league, $games);
+        $found = $this->bets->teamBetsForGames($league, $games);
         $asOf = now()->toIso8601String();
 
         return array_map(fn (array $game) => [
@@ -51,7 +64,11 @@ class Market
      */
     private static function group(array $group): array
     {
-        $ladder = preg_match('/(SPREAD|TOTAL)$/', explode('-', $group['ticker'])[0]) === 1;
+        $series = explode('-', $group['ticker'])[0];
+        $ladder = preg_match(self::LADDERS, $series) === 1;
+        $part = preg_match(self::PART_LADDERS, $series) === 1;
+        $min = $part ? self::PART_MIN : self::LADDER_MIN;
+        $max = $part ? self::PART_MAX : self::LADDER_MAX;
         $lines = [];
         foreach ($group['bets'] as $bet) {
             $line = self::line($bet);
@@ -59,7 +76,7 @@ class Market
             if ($line['yes'] === null && $line['no'] === null) {
                 continue;
             }
-            if ($ladder && ($chance === null || $chance < self::LADDER_MIN || $chance > self::LADDER_MAX)) {
+            if ($ladder && ($chance === null || $chance < $min || $chance > $max)) {
                 continue;
             }
             $lines[] = $line;

@@ -525,7 +525,14 @@ it('offers for the export only the leagues with games on the day', function () {
     // Only the scoreboards are read, one per league.
     Http::assertSentCount(count(League::all()));
 
+    // The page of a sport asks only for its leagues.
+    $this->getJson('/analysis/export/leagues?day=2026-12-06&category=soccer')
+        ->assertOk()
+        ->assertJsonPath('leagues.*.sport', ['soccer/eng.1'])
+        ->assertJsonPath('failed', []);
+
     $this->getJson('/analysis/export/leagues?day=tomorrow')->assertUnprocessable();
+    $this->getJson('/analysis/export/leagues?category=chess')->assertUnprocessable();
 });
 
 it('renders the export page', function () {

@@ -34,7 +34,6 @@ class AnalysisCenterController extends Controller
         return Inertia::render('analysis/index', [
             'category' => $category,
             'leagues' => $leagues,
-            'defaultSport' => $leagues[0]['sport'],
             'today' => Day::today()->format('Y-m-d'),
         ]);
     }
@@ -106,15 +105,18 @@ class AnalysisCenterController extends Controller
     }
 
     /**
-     * GET /analysis/export/leagues?day= — the leagues with games on one day,
-     * the ones the export page offers.
+     * GET /analysis/export/leagues?day=&category= — the leagues with games on
+     * one day, the ones the export page and the league list of a sport offer.
      */
     public function exportLeagues(Request $request): JsonResponse
     {
-        $data = $request->validate(['day' => ['nullable', 'date_format:Y-m-d']]);
+        $data = $request->validate([
+            'day' => ['nullable', 'date_format:Y-m-d'],
+            'category' => ['nullable', 'string', Rule::in(AnalysisCenter::CATEGORIES)],
+        ]);
         $day = isset($data['day']) ? (Day::parse((string) $data['day']) ?? Day::today()) : Day::today();
 
-        return response()->json($this->center->leaguesOn($day));
+        return response()->json($this->center->leaguesOn($day, $data['category'] ?? null));
     }
 
     /**

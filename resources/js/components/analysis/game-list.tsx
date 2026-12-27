@@ -154,6 +154,7 @@ export function GameTable({
 /** One game: when and where, the actions, and a row for each team. */
 export function GameCard({
     game: g,
+    league,
     selected,
     marked,
     onAnalyze,
@@ -161,6 +162,8 @@ export function GameCard({
     onBets,
 }: {
     game: Game;
+    /** Shown when the list mixes leagues. */
+    league?: string;
     selected: boolean;
     marked: boolean;
     onAnalyze: () => void;
@@ -179,6 +182,11 @@ export function GameCard({
             }`}
         >
             <div className="flex flex-wrap items-center gap-2 bg-slate-950/60 px-4 py-1.5 text-xs text-slate-400">
+                {league ? (
+                    <span className="rounded-md bg-slate-800 px-2 py-0.5 font-semibold text-slate-200">
+                        {league}
+                    </span>
+                ) : null}
                 <span>{kickoffText(g, language)}</span>
                 {g.broadcast ? <span>· {g.broadcast}</span> : null}
                 {g.venue ? <span>· {g.venue}</span> : null}
