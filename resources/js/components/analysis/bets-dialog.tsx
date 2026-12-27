@@ -20,9 +20,6 @@ import type {
 // A group with every line can hold more than a thousand bets.
 const ROWS = 40;
 
-// The winner, the spread and the total are open when the window opens.
-const OPEN_GROUPS = 3;
-
 const STATUS_TEXT: Record<Exclude<GameBets['status'], 'ok'>, string> = {
     not_listed: 'Kalshi has no open bets for this game now.',
     unsupported: 'Kalshi has no bets for this league.',
@@ -295,13 +292,14 @@ export function BetsDialog({
                             {t('No bets match the filters.')}
                         </p>
                     ) : null}
-                    {groups.map((group, index) => (
+                    {groups.map((group) => (
                         <Group
                             key={group.ticker}
                             group={group}
                             open={
                                 toggled[group.ticker] ??
-                                (needle !== '' || index < OPEN_GROUPS)
+                                // Closed until the user opens it or searches.
+                                needle !== ''
                             }
                             full={full[group.ticker] === true}
                             chosen={chosen}

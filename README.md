@@ -80,7 +80,8 @@ games + team_ratings + espn_boxes ───────────────�
   with the Kalshi prices of each game (`app/Analysis/Kalshi/Market.php`: every
   bet about the game or a team, with decimal odds and the break-even after the
   fee). Player bets are left out. The page has the prompt that asks the AI to
-  pick the game first, from the statistics, and then a bet of 60¢ or less.
+  pick the games first, from the statistics, and then always three bets of 60¢
+  or less, each with a grade (A, B or C) that tells how much value it has.
 
 ## Access
 

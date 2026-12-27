@@ -26,13 +26,13 @@ type ExportFile = {
 // What to ask the AI, one translated paragraph each. The field names are the
 // ones of the file (app/Analysis/Export.php explains them in "about").
 const PROMPT = [
-    'You are a sports analyst and a professional bettor. As an analyst, you read the statistics in depth and do not get carried away by the name of a team. As a bettor, you protect the money: you only bet when the price is worth it, and you would rather not bet than force a bet.',
+    'You are a sports analyst and a professional bettor. As an analyst, you read the statistics in depth and do not get carried away by the name of a team. As a bettor, you compare every option and choose the best ones available. There is always a best option: your job is to find it, not to tell me there is none.',
     'I am attaching the games of the day with their statistics and the Kalshi prices. Read the about section first: it explains every field. Work in this order:',
-    '1. As an analyst, choose the game. Without looking at the prices, find the exclusive games: the ones where several statistics clearly point to the same side (Elo rank, attack and defense, home or away, last 5, absences, rest and what each team is playing for).',
-    '2. As a bettor, choose the bet. Only in those games, go through every market in the file, yes and no, and find the bets that cost 60¢ or less (1.67x or more) and fit what the statistics say. If the winner is expensive, do not drop the game: look in all its other markets, whatever they are.',
-    '3. Cheap does not mean good. Discard the bet if the chance you give it is not above its break_even_pct.',
-    'Use only games with state pre and market.status ok. Do not invent data or prices.',
-    'Give me at most 3 bets, one per game, the best first: game, bet and side, price (¢ and x), your chance, the 2 or 3 facts that support it and the biggest risk. Be clear and direct, one professional to another. If none qualifies, tell me: "There is no bet today".',
+    '1. As an analyst, choose the games. Without looking at the prices, pick the 5 games where the statistics speak most clearly (Elo rank, attack and defense, home or away, last 5, absences, rest and what each team is playing for). If there are fewer than 5, use them all.',
+    '2. As a bettor, choose the bet. In each of those games, go through every market in the file, yes and no, and keep the bet of 60¢ or less (1.67x or more) that best fits the statistics. If the winner is expensive, look in all its other markets, whatever they are. If a game has no bet at that price, replace it with the next best game.',
+    '3. Compare those bets and give each one a grade. A: your chance is clearly above its break_even_pct and several facts support it. B: a small edge, or one with doubts. C: the best available, but with no real edge over the price. Do not raise your chance to improve the grade: if it is a C, tell me.',
+    'Use only games with state pre and market.status ok. Do not invent data or prices. If a game lacks statistics, say so and lower its grade.',
+    'Always give me 3 bets, from different games, the best first: grade, game, bet and side, price (¢ and x), your chance, its break_even_pct, the 2 or 3 facts that support it and the biggest risk. Be clear and direct, one professional to another. Give fewer than 3 only if there are not enough games with bets of 60¢ or less, and tell me how many there were.',
 ];
 
 const STORAGE_KEY = 'analysis-export-choices';
