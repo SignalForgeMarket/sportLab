@@ -216,3 +216,9 @@ export type LeagueTab = {
     label: string;
     category: string;
 };
+
+/** GET /analysis/export/leagues: the leagues with games on one day, and the ones ESPN did not answer for. */
+export type DayLeagues = {
+    leagues: (LeagueTab & { games: number })[];
+    failed: string[];
+};

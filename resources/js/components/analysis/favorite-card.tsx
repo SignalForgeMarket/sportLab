@@ -1,7 +1,7 @@
 // A favorite game as a card: the bet goes first, the teams are the context.
 // Everything else about the game waits in FavoriteDetails.
 
-import { cents } from './bets-dialog';
+import { cents, times } from './bets-dialog';
 import { kickoffTime, useT } from './i18n';
 import type { ChosenBet, Fan, Game } from './types';
 
@@ -64,6 +64,11 @@ export function BetPrice({ bet }: { bet: ChosenBet }) {
         >
             {t(bet.side === 'no' ? 'No' : 'Yes')}
             {bet.price != null ? ` ${cents(bet.price)}` : ''}
+            {bet.price != null ? (
+                <span className="ml-1.5 text-sm font-normal">
+                    {times(bet.price)}
+                </span>
+            ) : null}
         </span>
     );
 }

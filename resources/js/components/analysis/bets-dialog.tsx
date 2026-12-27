@@ -31,6 +31,16 @@ const STATUS_TEXT: Record<Exclude<GameBets['status'], 'ok'>, string> = {
 
 export const cents = (price: number) => `${Number(price.toFixed(2))}¢`;
 
+/** What each dollar pays if the bet wins, before the fee: 50¢ is 2.00x. */
+export const times = (price: number) => {
+    const value = 100 / price;
+
+    return `${value.toFixed(value < 10 ? 2 : 1)}x`;
+};
+
+// The highest price, in cents, the user looks for.
+const MAX_PRICE = 60;
+
 export function ChosenBetText({ bet }: { bet: ChosenBet }) {
     const { t } = useT();
 
@@ -38,7 +48,9 @@ export function ChosenBetText({ bet }: { bet: ChosenBet }) {
         <>
             {bet.group ? `${t(bet.group)}: ` : ''}
             {bet.title} · {t(bet.side === 'no' ? 'No' : 'Yes')}
-            {bet.price != null ? ` · ${cents(bet.price)}` : ''}
+            {bet.price != null
+                ? ` · ${cents(bet.price)} · ${times(bet.price)}`
+                : ''}
         </>
     );
 }
@@ -65,6 +77,7 @@ export function BetsDialog({
     const [search, setSearch] = useState('');
     const [toggled, setToggled] = useState<Record<string, boolean>>({});
     const [full, setFull] = useState<Record<string, boolean>>({});
+    const [cheap, setCheap] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const espnId = game.espn_id;
@@ -233,6 +246,15 @@ export function BetsDialog({
                         />
                         <button
                             type="button"
+                            aria-pressed={cheap}
+                            onClick={() => setCheap((on) => !on)}
+                            className={chip(cheap)}
+                        >
+                            {t('Only')} ≤ {cents(MAX_PRICE)} (≥{' '}
+                            {times(MAX_PRICE)})
+                        </button>
+                        <button
+                            type="button"
                             onClick={reload}
                             className={chip(false)}
                         >
@@ -283,6 +305,7 @@ export function BetsDialog({
                             }
                             full={full[group.ticker] === true}
                             chosen={chosen}
+                            cheap={cheap}
                             disabled={saving}
                             onToggle={(open) =>
                                 setToggled((now) => ({
@@ -355,6 +378,7 @@ function Group({
     open,
     full,
     chosen,
+    cheap,
     disabled,
     onToggle,
     onFull,
@@ -364,6 +388,8 @@ function Group({
     open: boolean;
     full: boolean;
     chosen: ChosenBet | null;
+    /** Fade the sides over MAX_PRICE. */
+    cheap: boolean;
     disabled: boolean;
     onToggle: (open: boolean) => void;
     onFull: () => void;
@@ -406,7 +432,7 @@ function Group({
                                         key={side}
                                         type="button"
                                         aria-pressed={active}
-                                        aria-label={`${bet.title}: ${t(side === 'yes' ? 'Yes' : 'No')}`}
+                                        aria-label={`${bet.title}: ${t(side === 'yes' ? 'Yes' : 'No')}${price == null ? '' : ` ${cents(price)}, ${times(price)}`}`}
                                         disabled={disabled || price == null}
                                         onClick={() => onChoose(bet, side)}
                                         className={`w-24 shrink-0 rounded-md border px-2 py-1 text-center font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${
@@ -415,10 +441,22 @@ function Group({
                                                 : side === 'yes'
                                                   ? 'border-emerald-700 text-emerald-300 hover:bg-emerald-950'
                                                   : 'border-red-700 text-red-300 hover:bg-red-950'
+                                        } ${
+                                            cheap &&
+                                            !active &&
+                                            price != null &&
+                                            price > MAX_PRICE
+                                                ? 'opacity-30'
+                                                : ''
                                         }`}
                                     >
                                         {t(side === 'yes' ? 'Yes' : 'No')}{' '}
                                         {price == null ? '—' : cents(price)}
+                                        {price != null ? (
+                                            <span className="block text-xs font-normal">
+                                                {times(price)}
+                                            </span>
+                                        ) : null}
                                     </button>
                                 );
                             })}
