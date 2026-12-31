@@ -164,16 +164,17 @@ final class Form
     }
 
     /**
-     * The period lines of the season, the last five games, and today's
-     * condition (home or road).
+     * The period lines of the season, the last ten and last five games, and
+     * today's condition (home or road).
      *
      * @param  list<array{home: bool, own: int, opp: int, own_periods: list<int>, opp_periods: list<int>}>  $games
-     * @return array{season: array<string, mixed>, last_five: array<string, mixed>, condition: array<string, mixed>}
+     * @return array{season: array<string, mixed>, last_ten: array<string, mixed>, last_five: array<string, mixed>, condition: array<string, mixed>}
      */
     public static function scoring(array $games, bool $home, int $periods): array
     {
         return [
             'season' => self::periodLine($games, $periods),
+            'last_ten' => self::periodLine(array_slice($games, 0, 10), $periods),
             'last_five' => self::periodLine(array_slice($games, 0, 5), $periods),
             'condition' => self::periodLine(array_values(array_filter($games, fn (array $g) => $g['home'] === $home)), $periods),
         ];

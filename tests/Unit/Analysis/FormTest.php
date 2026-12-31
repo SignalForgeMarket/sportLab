@@ -103,7 +103,7 @@ it('gives an empty period line with no full games', function () {
     ]);
 });
 
-it('builds season, last five and condition lines', function () {
+it('builds season, last ten, last five and condition lines', function () {
     $game = fn (bool $home, int $own) => ['home' => $home, 'own' => $own, 'opp' => 0, 'own_periods' => [$own, 0], 'opp_periods' => [0, 0]];
     $games = [$game(true, 1), $game(false, 2), $game(true, 3), $game(false, 4), $game(true, 5), $game(true, 6)];
 
@@ -111,6 +111,7 @@ it('builds season, last five and condition lines', function () {
 
     expect($scoring['season']['games'])->toBe(6)
         ->and($scoring['season']['game_for'])->toBe(3.5)
+        ->and($scoring['last_ten']['games'])->toBe(6)
         ->and($scoring['last_five']['games'])->toBe(5)
         ->and($scoring['last_five']['game_for'])->toBe(3.0)
         ->and($scoring['condition']['games'])->toBe(4)
