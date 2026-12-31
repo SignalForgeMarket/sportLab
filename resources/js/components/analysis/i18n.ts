@@ -51,6 +51,7 @@ const SPANISH: Record<string, string> = {
     'Home / road': 'Casa / fuera',
     Streak: 'Racha',
     'Last 5': 'Últimos 5',
+    'Last 10': 'Últimos 10',
     PF: 'PF',
     PA: 'PC',
     GF: 'GF',
@@ -316,6 +317,11 @@ const SPANISH: Record<string, string> = {
     'Green: the better team in that period.':
         'Verde: el mejor equipo en ese periodo.',
     'Games counted:': 'Partidos contados:',
+    'Both teams': 'Entre ambos',
+    'Expected points between both teams': 'Puntos esperados entre ambos',
+    'Expected goals between both teams': 'Goles esperados entre ambos',
+    'Each team: the mean of what it scores and what the other allows. Uses the range picked above.':
+        'Cada equipo: el promedio de lo que anota y lo que el otro recibe. Usa el rango elegido arriba.',
     'Admin role required.': 'Se necesita el rol de administrador.',
     Administration: 'Administración',
     Users: 'Usuarios',

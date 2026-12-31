@@ -159,6 +159,7 @@ export type PeriodLine = {
 
 export type Scoring = {
     season: PeriodLine;
+    last_ten: PeriodLine;
     last_five: PeriodLine;
     condition: PeriodLine;
 };

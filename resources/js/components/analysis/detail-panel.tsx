@@ -32,7 +32,7 @@ import type {
     Team,
 } from './types';
 
-type ScopeKey = 'season' | 'last_five' | 'condition';
+type ScopeKey = 'season' | 'last_ten' | 'last_five' | 'condition';
 
 const QUARTER_LABELS = [
     '1st quarter',
@@ -48,16 +48,12 @@ type Row = {
     strong?: boolean;
 };
 
-function ScoringTable({ detail, scope }: { detail: Detail; scope: ScopeKey }) {
-    const { t } = useT();
-    const away = detail.away_scoring[scope];
-    const home = detail.home_scoring[scope];
-    const g = detail.game;
-    const periods = detail.periods;
+/** The rows of the period tables: each period, each half, the full game. */
+function scoringRows(periods: number): Row[] {
     // Two halves (college basketball, soccer): the half rows show them.
     const periodLabels =
         periods === 3 ? HOCKEY_LABELS : periods === 4 ? QUARTER_LABELS : [];
-    const rows: Row[] = [
+    return [
         ...periodLabels.map((label, index): Row => ({
             label,
             values: (l) => [
@@ -93,6 +89,80 @@ function ScoringTable({ detail, scope }: { detail: Detail; scope: ScopeKey }) {
             strong: true,
         },
     ];
+}
+
+/**
+ * What the two teams are expected to score together in each period: each
+ * team's side is the mean of what it scores and what the other allows.
+ */
+function TotalsTable({ detail, scope }: { detail: Detail; scope: ScopeKey }) {
+    const { t } = useT();
+    const away = detail.away_scoring[scope];
+    const home = detail.home_scoring[scope];
+    const g = detail.game;
+    const mean = (a: number | null, b: number | null) =>
+        a != null && b != null ? (a + b) / 2 : null;
+    const fixed = (value: number | null) =>
+        value != null ? value.toFixed(1) : '—';
+
+    return (
+        <table className="w-full text-sm tabular-nums">
+            <thead>
+                <tr className="text-xs text-slate-500">
+                    <th className="py-1 text-left font-medium" />
+                    <th className="py-1 font-medium text-orange-300">
+                        {g.away.abbr}
+                    </th>
+                    <th className="py-1 font-medium text-indigo-300">
+                        {g.home.abbr}
+                    </th>
+                    <th className="border-l border-slate-800 py-1 font-medium text-slate-300">
+                        {t('Both teams')}
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {scoringRows(detail.periods).map((row) => {
+                    const [af, aa] = row.values(away);
+                    const [hf, ha] = row.values(home);
+                    const awayPart = mean(af, ha);
+                    const homePart = mean(hf, aa);
+                    const total =
+                        awayPart != null && homePart != null
+                            ? awayPart + homePart
+                            : null;
+
+                    return (
+                        <tr
+                            key={row.label}
+                            className={`border-t border-slate-800 text-center ${row.strong ? 'font-semibold' : ''}`}
+                        >
+                            <td className="py-1.5 text-left text-slate-300">
+                                {t(row.label)}
+                            </td>
+                            <td className="text-slate-400">
+                                {fixed(awayPart)}
+                            </td>
+                            <td className="text-slate-400">
+                                {fixed(homePart)}
+                            </td>
+                            <td className="border-l border-slate-800 text-base font-semibold text-slate-100">
+                                {fixed(total)}
+                            </td>
+                        </tr>
+                    );
+                })}
+            </tbody>
+        </table>
+    );
+}
+
+function ScoringTable({ detail, scope }: { detail: Detail; scope: ScopeKey }) {
+    const { t } = useT();
+    const away = detail.away_scoring[scope];
+    const home = detail.home_scoring[scope];
+    const g = detail.game;
+    const rows = scoringRows(detail.periods);
     const cell = (mine: number | null, theirs: number | null, low = false) =>
         mine != null && theirs != null && (low ? mine < theirs : mine > theirs)
             ? 'text-emerald-400 font-semibold'
@@ -685,6 +755,7 @@ export function DetailPanel({
                             {(
                                 [
                                     ['season', 'Season'],
+                                    ['last_ten', 'Last 10'],
                                     ['last_five', 'Last 5'],
                                     ['condition', 'Today’s condition'],
                                 ] as [ScopeKey, string][]
@@ -710,6 +781,20 @@ export function DetailPanel({
                             {t('Games counted:')}{' '}
                             {detail.away_scoring[scope].games} /{' '}
                             {detail.home_scoring[scope].games}
+                        </p>
+                    </Card>
+                    <Card
+                        title={t(
+                            soccer
+                                ? 'Expected goals between both teams'
+                                : 'Expected points between both teams',
+                        )}
+                    >
+                        <TotalsTable detail={detail} scope={scope} />
+                        <p className="mt-2 text-xs text-slate-500">
+                            {t(
+                                'Each team: the mean of what it scores and what the other allows. Uses the range picked above.',
+                            )}
                         </p>
                     </Card>
                 </div>
