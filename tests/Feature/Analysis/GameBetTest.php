@@ -78,39 +78,72 @@ it('keeps the chosen bet with the favorite, with the text and price of Kalshi', 
 
     $this->postJson('/analysis/bets', BET_GAME + ['ticker' => 'KXNFLGAME-26DEC06MIABUF-BUF', 'side' => 'yes', 'bet_price' => 1])
         ->assertOk()
-        ->assertExactJson(['bet' => [
+        ->assertExactJson(['bets' => [[
             'ticker' => 'KXNFLGAME-26DEC06MIABUF-BUF',
             'side' => 'yes',
             'group' => 'Winner',
             'title' => 'Buffalo wins',
             'price' => 70.5,
             'url' => 'https://kalshi.com/markets/kxnflgame/kxnflgame-26dec06miabuf',
-        ]]);
+        ]]]);
 
     expect(GameMark::query()->count())->toBe(1);
     $this->getJson('/analysis/games?sport=football/nfl&day=2026-12-06')
         ->assertJsonPath('games.0.marked', true)
-        ->assertJsonPath('games.0.bet.title', 'Buffalo wins');
+        ->assertJsonPath('games.0.bets.0.title', 'Buffalo wins');
 
-    // Everyone sees the bet on the Favorites page; "bet" is only the viewer's own.
+    // Everyone sees the bets on the Favorites page; "bets" is only the viewer's own.
     $luis = User::factory()->admin()->create(['name' => 'Luis']);
     $this->actingAs($luis)->getJson('/analysis/favorites/games?day=2026-12-06')
-        ->assertJsonPath('leagues.0.games.0.favorited_by.0.bet.title', 'Buffalo wins')
-        ->assertJsonPath('leagues.0.games.0.bet', null);
+        ->assertJsonPath('leagues.0.games.0.favorited_by.0.bets.0.title', 'Buffalo wins')
+        ->assertJsonPath('leagues.0.games.0.bets', []);
 
     // Another user cannot remove it; the owner keeps the star.
     $this->deleteJson('/analysis/bets', BET_GAME)->assertOk();
-    expect(GameMark::query()->sole()->bet_title)->toBe('Buffalo wins');
-    $this->actingAs($this->ana)->deleteJson('/analysis/bets', BET_GAME)->assertOk()->assertExactJson(['bet' => null]);
-    expect(GameMark::query()->sole()->bet())->toBeNull();
+    expect(GameMark::query()->sole()->bets())->toHaveCount(1);
+    $this->actingAs($this->ana)->deleteJson('/analysis/bets', BET_GAME)->assertOk()->assertExactJson(['bets' => []]);
+    expect(GameMark::query()->sole()->bets)->toBeNull();
 });
 
-it('keeps the bet when the game is starred again', function () {
-    GameMark::query()->create(['user_id' => $this->ana->id, 'bet_ticker' => 'KXNFLGAME-26DEC06MIABUF-BUF', 'bet_side' => 'yes'] + BET_GAME);
+it('keeps several bets in the same game', function () {
+    fakeKalshi();
+    $this->actingAs($this->ana);
+    $winner = 'KXNFLGAME-26DEC06MIABUF-BUF';
+    $spread = 'KXNFLSPREAD-26DEC06MIABUF-BUF4';
+    $total = 'KXNFLTOTALPRECISE-26DEC06MIABUF-41';
+
+    $this->postJson('/analysis/bets', BET_GAME + ['ticker' => $winner, 'side' => 'yes'])->assertOk();
+    $this->postJson('/analysis/bets', BET_GAME + ['ticker' => $spread, 'side' => 'yes'])->assertOk();
+    $this->postJson('/analysis/bets', BET_GAME + ['ticker' => $total, 'side' => 'no'])
+        ->assertOk()
+        ->assertJsonPath('bets.*.ticker', [$winner, $spread, $total])
+        ->assertJsonPath('bets.2.price', 41);
+
+    // The other side of a market replaces its bet, in the same place.
+    $this->postJson('/analysis/bets', BET_GAME + ['ticker' => $winner, 'side' => 'no'])
+        ->assertJsonPath('bets.*.ticker', [$winner, $spread, $total])
+        ->assertJsonPath('bets.0.side', 'no')
+        ->assertJsonPath('bets.0.price', 30);
+
+    expect(GameMark::query()->count())->toBe(1);
+    $this->getJson('/analysis/favorites/games?day=2026-12-06')
+        ->assertJsonPath('leagues.0.games.0.bets.*.ticker', [$winner, $spread, $total])
+        ->assertJsonPath('leagues.0.games.0.favorited_by.0.bets.*.ticker', [$winner, $spread, $total]);
+
+    // One bet is removed by its ticker; the others stay.
+    $this->deleteJson('/analysis/bets', BET_GAME + ['ticker' => $spread])
+        ->assertOk()
+        ->assertJsonPath('bets.*.ticker', [$winner, $total]);
+    $this->deleteJson('/analysis/bets', BET_GAME)->assertExactJson(['bets' => []]);
+    expect(GameMark::query()->sole()->bets)->toBeNull();
+});
+
+it('keeps the bets when the game is starred again', function () {
+    GameMark::query()->create(['user_id' => $this->ana->id, 'bets' => [['ticker' => 'KXNFLGAME-26DEC06MIABUF-BUF', 'side' => 'yes']]] + BET_GAME);
 
     $this->actingAs($this->ana)->postJson('/analysis/marks', BET_GAME)->assertOk();
 
-    expect(GameMark::query()->sole()->bet_side)->toBe('yes');
+    expect(GameMark::query()->sole()->bets()[0]['side'])->toBe('yes');
 });
 
 it('refuses a bet that is not open in this game', function () {

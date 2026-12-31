@@ -88,23 +88,19 @@ export function FavoriteCard({
     onDetails: () => void;
     onToggle: () => void;
     onBets: () => void;
-    /** Removes the signed-in user's own bet; the star stays. */
-    onRemoveBet: () => void;
+    /** Removes one of the signed-in user's own bets; the star stays. */
+    onRemoveBet: (ticker: string) => void;
 }) {
     const { t, language } = useT();
     const marked = g.marked === true;
     const fans = fansOf(g, userId);
     const bets = fans.flatMap((fan) =>
-        fan.bet
-            ? [
-                  {
-                      id: fan.id,
-                      name: fan.name,
-                      bet: fan.bet,
-                      title: shortBetTitle(fan.bet.title ?? fan.bet.ticker),
-                  },
-              ]
-            : [],
+        fan.bets.map((bet) => ({
+            id: fan.id,
+            name: fan.name,
+            bet,
+            title: shortBetTitle(bet.title ?? bet.ticker),
+        })),
     );
     const button =
         'rounded-lg border border-slate-700 px-3 py-1.5 text-sm font-medium text-slate-100 hover:bg-slate-800';
@@ -133,7 +129,7 @@ export function FavoriteCard({
                 ) : (
                     <ul className="space-y-3">
                         {bets.map(({ id, name, bet, title }, index) => (
-                            <li key={id}>
+                            <li key={`${id}:${bet.ticker}`}>
                                 <div className="text-xs text-slate-400">
                                     {[
                                         fans.length > 1 ? name : null,
@@ -164,7 +160,9 @@ export function FavoriteCard({
                                                 type="button"
                                                 aria-label={t('Remove bet')}
                                                 title={t('Remove bet')}
-                                                onClick={onRemoveBet}
+                                                onClick={() =>
+                                                    onRemoveBet(bet.ticker)
+                                                }
                                                 className="rounded-md border border-slate-700 px-2 py-1 text-sm leading-none text-slate-400 hover:border-red-700 hover:text-red-300"
                                             >
                                                 ✕
@@ -220,7 +218,7 @@ export function FavoriteCard({
                             onClick={onBets}
                             className={button}
                         >
-                            {t(g.bet ? 'Change' : 'Choose bet')}
+                            {t(g.bets?.length ? 'Edit bets' : 'Choose bet')}
                         </button>
                     ) : null}
                     <button

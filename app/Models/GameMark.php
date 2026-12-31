@@ -16,37 +16,65 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $sport
  * @property string $espn_id
  * @property string|null $day US Eastern day (Y-m-d); null only in older marks
- * @property string|null $bet_ticker the Kalshi market the user chose
- * @property string|null $bet_side yes or no
- * @property string|null $bet_group
- * @property string|null $bet_title
- * @property string|null $bet_price cents when it was chosen; null when nobody offered that side
+ * @property list<array{ticker: string, side: ?string, group: ?string, title: ?string, price: ?float}>|null $bets the Kalshi bets the user chose, in the order chosen; price is cents when it was chosen, null when nobody offered that side
  * @property-read User $user
  */
-#[Fillable(['user_id', 'sport', 'espn_id', 'day', 'bet_ticker', 'bet_side', 'bet_group', 'bet_title', 'bet_price'])]
+#[Fillable(['user_id', 'sport', 'espn_id', 'day', 'bets'])]
 class GameMark extends Model
 {
-    public const BET = ['bet_ticker', 'bet_side', 'bet_group', 'bet_title', 'bet_price'];
+    /**
+     * The bets chosen for this favorite, as the pages read them.
+     *
+     * @return list<array{ticker: string, side: ?string, group: ?string, title: ?string, price: ?float, url: string}>
+     */
+    public function bets(): array
+    {
+        return array_map(fn (array $bet) => [
+            'ticker' => (string) $bet['ticker'],
+            'side' => $bet['side'] ?? null,
+            'group' => $bet['group'] ?? null,
+            'title' => $bet['title'] ?? null,
+            'price' => isset($bet['price']) ? (float) $bet['price'] : null,
+            'url' => GameBets::marketUrl((string) $bet['ticker']),
+        ], $this->bets ?? []);
+    }
 
     /**
-     * The bet chosen for this favorite, as the pages read it.
+     * Add a bet. A market holds one bet: choosing its other side replaces it
+     * in its place.
      *
-     * @return array{ticker: string, side: ?string, group: ?string, title: ?string, price: ?float, url: string}|null
+     * @param  array{ticker: string, side: string, group: string, title: string, price: ?float}  $bet
      */
-    public function bet(): ?array
+    public function addBet(array $bet): void
     {
-        if ($this->bet_ticker === null) {
-            return null;
+        $bets = $this->bets ?? [];
+        $at = array_search($bet['ticker'], array_column($bets, 'ticker'), true);
+        if ($at === false) {
+            $bets[] = $bet;
+        } else {
+            $bets[$at] = $bet;
         }
+        $this->bets = $bets;
+    }
 
-        return [
-            'ticker' => $this->bet_ticker,
-            'side' => $this->bet_side,
-            'group' => $this->bet_group,
-            'title' => $this->bet_title,
-            'price' => $this->bet_price === null ? null : (float) $this->bet_price,
-            'url' => GameBets::marketUrl($this->bet_ticker),
-        ];
+    /**
+     * Forget one bet, or all of them without a ticker.
+     */
+    public function removeBet(?string $ticker = null): void
+    {
+        $bets = $ticker === null ? [] : array_values(array_filter(
+            $this->bets ?? [],
+            fn (array $bet) => $bet['ticker'] !== $ticker,
+        ));
+        $this->bets = $bets === [] ? null : $bets;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['bets' => 'array'];
     }
 
     /**

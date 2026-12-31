@@ -83,7 +83,7 @@ export default function FavoritesPage({ today }: { today: string }) {
         sport: string,
         espnId: string,
         marked: boolean,
-        bet: ChosenBet | null,
+        bets: ChosenBet[],
     ) =>
         setData((current) =>
             current
@@ -95,7 +95,7 @@ export default function FavoritesPage({ today }: { today: string }) {
                                     ...league,
                                     games: league.games.map((g) =>
                                         g.espn_id === espnId
-                                            ? star(g, marked, bet)
+                                            ? star(g, marked, bets)
                                             : g,
                                     ),
                                 }
@@ -105,7 +105,7 @@ export default function FavoritesPage({ today }: { today: string }) {
                 : current,
         );
 
-    const star = (game: Game, marked: boolean, bet: ChosenBet | null): Game => {
+    const star = (game: Game, marked: boolean, bets: ChosenBet[]): Game => {
         const others = (game.favorited_by ?? []).filter(
             (fan) => fan.id !== auth.user.id,
         );
@@ -113,9 +113,9 @@ export default function FavoritesPage({ today }: { today: string }) {
         return {
             ...game,
             marked,
-            bet,
+            bets,
             favorited_by: marked
-                ? [...others, { id: auth.user.id, name: auth.user.name, bet }]
+                ? [...others, { id: auth.user.id, name: auth.user.name, bets }]
                 : others,
         };
     };
@@ -143,8 +143,8 @@ export default function FavoritesPage({ today }: { today: string }) {
         const marked = game.marked === true;
         const key = { sport: league.sport, espn_id: game.espn_id };
         setError(null);
-        // The bet goes away with the star.
-        setStar(league.sport, game.espn_id, !marked, null);
+        // The bets go away with the star.
+        setStar(league.sport, game.espn_id, !marked, []);
 
         // A favorite is a game the user is going to bet on: choose the bet now.
         if (!marked && game.state !== 'post') {
@@ -156,21 +156,28 @@ export default function FavoritesPage({ today }: { today: string }) {
             marked ? 'delete' : 'post',
             marked ? key : { ...key, day: league.date },
         ).catch(() => {
-            setStar(league.sport, game.espn_id, marked, game.bet ?? null);
+            setStar(league.sport, game.espn_id, marked, game.bets ?? []);
             closeBets();
             setError('Failed to save the favorite.');
         });
     };
 
-    // Only the signed-in user's own bet: the star stays.
-    const removeBet = (league: Day, game: Game) => {
+    // Only one of the signed-in user's own bets: the others and the star stay.
+    const removeBet = (league: Day, game: Game, ticker: string) => {
+        const before = game.bets ?? [];
         setError(null);
-        setStar(league.sport, game.espn_id, true, null);
+        setStar(
+            league.sport,
+            game.espn_id,
+            true,
+            before.filter((bet) => bet.ticker !== ticker),
+        );
         requestJson(betsRoute.destroy.url(), 'delete', {
             sport: league.sport,
             espn_id: game.espn_id,
+            ticker,
         }).catch(() => {
-            setStar(league.sport, game.espn_id, true, game.bet ?? null);
+            setStar(league.sport, game.espn_id, true, before);
             setError('Failed to save the bet.');
         });
     };
@@ -249,7 +256,9 @@ export default function FavoritesPage({ today }: { today: string }) {
                                     }
                                     onToggle={() => toggle(league, g)}
                                     onBets={() => openBets(league, g)}
-                                    onRemoveBet={() => removeBet(league, g)}
+                                    onRemoveBet={(ticker) =>
+                                        removeBet(league, g, ticker)
+                                    }
                                 />
                             )),
                         )}
@@ -271,9 +280,9 @@ export default function FavoritesPage({ today }: { today: string }) {
                         sport={betting.sport}
                         day={day}
                         game={bettingGame}
-                        chosen={bettingGame.bet ?? null}
-                        onChange={(bet) =>
-                            setStar(betting.sport, betting.espnId, true, bet)
+                        chosen={bettingGame.bets ?? []}
+                        onChange={(bets) =>
+                            setStar(betting.sport, betting.espnId, true, bets)
                         }
                         onClose={closeBets}
                     />
