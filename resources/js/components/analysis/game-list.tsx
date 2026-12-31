@@ -223,17 +223,21 @@ export function GameCard({
                             onClick={() => onBets()}
                             className="rounded-md border border-amber-400 px-2 py-0.5 font-semibold text-amber-300"
                         >
-                            {t(g.bet ? 'Change bet' : 'Choose bet')}
+                            {t(g.bets?.length ? 'Edit bets' : 'Choose bet')}
                         </button>
                     ) : null}
                 </span>
             </div>
-            {marked && g.bet ? (
+            {marked && g.bets?.length ? (
                 <div className="border-b border-slate-800 px-4 py-1.5 text-xs text-slate-400">
-                    {t('Your bet:')}{' '}
-                    <span className="font-medium text-amber-300">
-                        <ChosenBetText bet={g.bet} />
-                    </span>
+                    {t(g.bets.length > 1 ? 'Your bets:' : 'Your bet:')}
+                    <ul className="mt-0.5 space-y-0.5 font-medium text-amber-300">
+                        {g.bets.map((bet) => (
+                            <li key={bet.ticker}>
+                                <ChosenBetText bet={bet} />
+                            </li>
+                        ))}
+                    </ul>
                 </div>
             ) : null}
             <TeamRow team={g.away} opponent={g.home} />

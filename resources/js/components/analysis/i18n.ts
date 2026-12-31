@@ -77,7 +77,6 @@ const SPANISH: Record<string, string> = {
     'Remove my favorite': 'Quitar mi favorito',
     'No bet chosen': 'Sin apuesta elegida',
     'full game': 'partido completo',
-    Change: 'Cambiar',
     'See details': 'Ver detalles',
     'Game details': 'Detalles del partido',
     'Full analysis': 'Análisis completo',
@@ -96,8 +95,8 @@ const SPANISH: Record<string, string> = {
         'Favoritos que ESPN no muestra en este día ahora mismo:',
     // The Kalshi window. Group titles missing here stay as Kalshi writes them.
     'Kalshi bets': 'Apuestas de Kalshi',
-    'Choose the bet you are going to make. It is saved with your favorite; you place it yourself on Kalshi.':
-        'Elige la apuesta que vas a realizar. Se guarda con tu favorito; la apuesta la haces tú en Kalshi.',
+    'Choose the bets you are going to make, one or more. They are saved with your favorite; you place them yourself on Kalshi.':
+        'Elige las apuestas que vas a realizar, una o varias. Se guardan con tu favorito; las apuestas las haces tú en Kalshi.',
     'All bets': 'Todas las apuestas',
     'Search bet or player': 'Buscar apuesta o jugador',
     'Update prices': 'Actualizar precios',
@@ -116,9 +115,10 @@ const SPANISH: Record<string, string> = {
         'Esta apuesta ya no está abierta. Actualiza los precios.',
     'Failed to save the bet.': 'No se pudo guardar la apuesta.',
     'Your bet:': 'Tu apuesta:',
+    'Your bets:': 'Tus apuestas:',
     'You have not chosen a bet yet.': 'Todavía no has elegido una apuesta.',
     'Choose bet': 'Elegir apuesta',
-    'Change bet': 'Cambiar apuesta',
+    'Edit bets': 'Editar apuestas',
     'Remove bet': 'Quitar apuesta',
     'Open in Kalshi': 'Abrir en Kalshi',
     'Show all': 'Ver todas',

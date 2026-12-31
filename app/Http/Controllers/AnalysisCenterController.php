@@ -50,7 +50,7 @@ class AnalysisCenterController extends Controller
         $out['games'] = array_map(
             fn (array $g) => $g + [
                 'marked' => isset($marked[$g['espn_id']]),
-                'bet' => ($marked[$g['espn_id']] ?? null)?->bet(),
+                'bets' => ($marked[$g['espn_id']] ?? null)?->bets() ?? [],
             ],
             $out['games'],
         );

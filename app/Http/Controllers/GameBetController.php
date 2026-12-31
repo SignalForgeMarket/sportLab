@@ -13,8 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 /**
- * The Kalshi bets of a favorite game, and the one the user chose. The choice
- * is only a note in this application: the user places the bet on Kalshi.
+ * The Kalshi bets of a favorite game, and the ones the user chose. A choice
+ * is only a note in this application: the user places the bets on Kalshi.
  */
 class GameBetController extends Controller
 {
@@ -32,8 +32,10 @@ class GameBetController extends Controller
     }
 
     /**
-     * POST /analysis/bets — choose a bet. The game becomes a favorite if it is
-     * not one yet. The text and the price are the ones Kalshi gives now.
+     * POST /analysis/bets — choose a bet; the ones already chosen for the game
+     * stay, and the other side of the same market replaces it. The game
+     * becomes a favorite if it is not one yet. The text and the price are the
+     * ones Kalshi gives now.
      */
     public function store(Request $request): JsonResponse
     {
@@ -45,19 +47,20 @@ class GameBetController extends Controller
         foreach ($bets['groups'] as $group) {
             foreach ($group['bets'] as $bet) {
                 if ($bet['ticker'] === $choice['ticker']) {
-                    $mark = GameMark::query()->updateOrCreate(
+                    $mark = GameMark::query()->firstOrNew(
                         ['user_id' => $this->user($request)->id, 'sport' => $sport, 'espn_id' => $espnId],
-                        [
-                            'day' => $day,
-                            'bet_ticker' => $bet['ticker'],
-                            'bet_side' => $choice['side'],
-                            'bet_group' => Str::limit($group['title'], 250),
-                            'bet_title' => Str::limit($bet['title'], 250),
-                            'bet_price' => $bet[$choice['side'] === 'yes' ? 'yes' : 'no'],
-                        ],
                     );
+                    $mark->day = $day;
+                    $mark->addBet([
+                        'ticker' => $bet['ticker'],
+                        'side' => $choice['side'],
+                        'group' => Str::limit($group['title'], 250),
+                        'title' => Str::limit($bet['title'], 250),
+                        'price' => $bet[$choice['side'] === 'yes' ? 'yes' : 'no'],
+                    ]);
+                    $mark->save();
 
-                    return response()->json(['bet' => $mark->bet()]);
+                    return response()->json(['bets' => $mark->bets()]);
                 }
             }
         }
@@ -66,19 +69,26 @@ class GameBetController extends Controller
     }
 
     /**
-     * DELETE /analysis/bets — forget the bet and keep the favorite.
+     * DELETE /analysis/bets — forget one bet (ticker), or all of them, and
+     * keep the favorite.
      */
     public function destroy(Request $request): JsonResponse
     {
         $data = $request->validate([
             'sport' => ['required', 'string', 'max:64'],
             'espn_id' => ['required', 'string', 'max:32', 'regex:/^\d+$/'],
+            'ticker' => ['nullable', 'string', 'max:128'],
         ]);
-        $this->user($request)->gameMarks()
+        $mark = $this->user($request)->gameMarks()
             ->where(['sport' => $data['sport'], 'espn_id' => $data['espn_id']])
-            ->update(array_fill_keys(GameMark::BET, null));
+            ->first();
+        if ($mark === null) {
+            return response()->json(['bets' => []]);
+        }
+        $mark->removeBet($data['ticker'] ?? null);
+        $mark->save();
 
-        return response()->json(['bet' => null]);
+        return response()->json(['bets' => $mark->bets()]);
     }
 
     /**

@@ -59,8 +59,8 @@ it('shows every user the favorites of all the users, with who starred each game'
         ->and($response->json('leagues.0.games.0.marked'))->toBeTrue()
         // Names only: no email leaves the server.
         ->and($response->json('leagues.0.games.0.favorited_by'))->toBe([
-            ['id' => $this->ana->id, 'name' => 'Ana', 'bet' => null],
-            ['id' => $this->luis->id, 'name' => 'Luis', 'bet' => null],
+            ['id' => $this->ana->id, 'name' => 'Ana', 'bets' => []],
+            ['id' => $this->luis->id, 'name' => 'Luis', 'bets' => []],
         ])
         ->and($response->json('leagues.1.games.0.marked'))->toBeFalse()
         ->and($response->json('leagues.1.games.0.favorited_by.*.name'))->toBe(['Ana']);

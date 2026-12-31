@@ -34,7 +34,9 @@ export function FavoriteDetails({
     onClose: () => void;
 }) {
     const { t, language } = useT();
-    const bets = fansOf(g, userId).filter((fan) => fan.bet);
+    const bets = fansOf(g, userId).flatMap((fan) =>
+        fan.bets.map((bet) => ({ id: fan.id, name: fan.name, bet })),
+    );
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
@@ -162,38 +164,34 @@ export function FavoriteDetails({
                 <div className="flex-1 space-y-4 overflow-y-auto p-4">
                     {bets.length > 0 ? (
                         <ul className="space-y-2">
-                            {bets.map(({ id, name, bet }) =>
-                                bet ? (
-                                    <li
-                                        key={id}
-                                        className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2"
-                                    >
-                                        <div className="min-w-0">
-                                            <div className="text-xs text-slate-400">
-                                                {[
-                                                    name,
-                                                    bet.group
-                                                        ? t(bet.group)
-                                                        : null,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(' · ')}
-                                            </div>
-                                            <div className="text-sm text-slate-100">
-                                                {bet.title ?? bet.ticker}
-                                            </div>
+                            {bets.map(({ id, name, bet }) => (
+                                <li
+                                    key={`${id}:${bet.ticker}`}
+                                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2"
+                                >
+                                    <div className="min-w-0">
+                                        <div className="text-xs text-slate-400">
+                                            {[
+                                                name,
+                                                bet.group ? t(bet.group) : null,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
                                         </div>
-                                        <div className="shrink-0 text-center">
-                                            <BetPrice bet={bet} />
-                                            {bet.price != null ? (
-                                                <div className="mt-1 text-[11px] text-slate-500">
-                                                    {t('when chosen')}
-                                                </div>
-                                            ) : null}
+                                        <div className="text-sm text-slate-100">
+                                            {bet.title ?? bet.ticker}
                                         </div>
-                                    </li>
-                                ) : null,
-                            )}
+                                    </div>
+                                    <div className="shrink-0 text-center">
+                                        <BetPrice bet={bet} />
+                                        {bet.price != null ? (
+                                            <div className="mt-1 text-[11px] text-slate-500">
+                                                {t('when chosen')}
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                </li>
+                            ))}
                         </ul>
                     ) : null}
 

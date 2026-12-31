@@ -63,8 +63,9 @@ export function BetsDialog({
     sport: string;
     day: string;
     game: Game;
-    chosen: ChosenBet | null;
-    onChange: (bet: ChosenBet | null) => void;
+    /** Every bet the user chose for this game. */
+    chosen: ChosenBet[];
+    onChange: (bets: ChosenBet[]) => void;
     onClose: () => void;
 }) {
     const { t } = useT();
@@ -141,17 +142,29 @@ export function BetsDialog({
         setAttempt((n) => n + 1);
     };
 
+    // A bet is added to the ones already chosen; the same side again removes
+    // it, and the other side of the same market replaces it.
     const choose = (bet: Bet, betSide: BetSide) => {
+        if (
+            chosen.some(
+                (now) => now.ticker === bet.ticker && now.side === betSide,
+            )
+        ) {
+            remove(bet.ticker);
+
+            return;
+        }
+
         setSaving(true);
         setError(null);
-        requestJson<{ bet: ChosenBet }>(betsRoute.store.url(), 'post', {
+        requestJson<{ bets: ChosenBet[] }>(betsRoute.store.url(), 'post', {
             sport,
             day,
             espn_id: espnId,
             ticker: bet.ticker,
             side: betSide,
         })
-            .then((body) => onChange(body.bet))
+            .then((body) => onChange(body.bets))
             .catch((caught: unknown) =>
                 setError(
                     caught instanceof HttpError && caught.status === 422
@@ -162,14 +175,15 @@ export function BetsDialog({
             .finally(() => setSaving(false));
     };
 
-    const remove = () => {
+    const remove = (ticker: string) => {
         setSaving(true);
         setError(null);
-        requestJson(betsRoute.destroy.url(), 'delete', {
+        requestJson<{ bets: ChosenBet[] }>(betsRoute.destroy.url(), 'delete', {
             sport,
             espn_id: espnId,
+            ticker,
         })
-            .then(() => onChange(null))
+            .then((body) => onChange(body.bets))
             .catch(() => setError('Failed to save the bet.'))
             .finally(() => setSaving(false));
     };
@@ -181,7 +195,7 @@ export function BetsDialog({
                 : 'border-slate-700 text-slate-300'
         }`;
 
-    const url = chosen?.url ?? data?.url;
+    const url = chosen[0]?.url ?? data?.url;
 
     return (
         <>
@@ -204,7 +218,7 @@ export function BetsDialog({
                         </h2>
                         <p className="mt-0.5 text-xs text-slate-400">
                             {t(
-                                'Choose the bet you are going to make. It is saved with your favorite; you place it yourself on Kalshi.',
+                                'Choose the bets you are going to make, one or more. They are saved with your favorite; you place them yourself on Kalshi.',
                             )}
                         </p>
                     </div>
@@ -330,31 +344,46 @@ export function BetsDialog({
                         {error ? (
                             <p className="text-red-300">{t(error)}</p>
                         ) : null}
-                        {chosen ? (
-                            <p className="text-slate-100">
-                                <span className="text-slate-400">
-                                    {t('Your bet:')}
-                                </span>{' '}
-                                <strong>
-                                    <ChosenBetText bet={chosen} />
-                                </strong>
-                            </p>
+                        {chosen.length > 0 ? (
+                            <>
+                                <p className="text-slate-400">
+                                    {t(
+                                        chosen.length > 1
+                                            ? 'Your bets:'
+                                            : 'Your bet:',
+                                    )}
+                                </p>
+                                <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto">
+                                    {chosen.map((bet) => (
+                                        <li
+                                            key={bet.ticker}
+                                            className="flex items-center justify-between gap-2 text-slate-100"
+                                        >
+                                            <strong className="min-w-0">
+                                                <ChosenBetText bet={bet} />
+                                            </strong>
+                                            <button
+                                                type="button"
+                                                disabled={saving}
+                                                aria-label={`${t('Remove bet')}: ${bet.title ?? bet.ticker}`}
+                                                title={t('Remove bet')}
+                                                onClick={() =>
+                                                    remove(bet.ticker)
+                                                }
+                                                className="shrink-0 rounded-md border border-slate-700 px-2 py-1 text-sm leading-none text-slate-400 hover:border-red-700 hover:text-red-300 disabled:opacity-50"
+                                            >
+                                                ✕
+                                            </button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
                         ) : (
                             <p className="text-slate-400">
                                 {t('You have not chosen a bet yet.')}
                             </p>
                         )}
                     </div>
-                    {chosen ? (
-                        <button
-                            type="button"
-                            disabled={saving}
-                            onClick={remove}
-                            className={chip(false)}
-                        >
-                            {t('Remove bet')}
-                        </button>
-                    ) : null}
                     {url ? (
                         <a
                             href={url}
@@ -385,7 +414,7 @@ function Group({
     group: BetGroup;
     open: boolean;
     full: boolean;
-    chosen: ChosenBet | null;
+    chosen: ChosenBet[];
     /** Fade the sides over MAX_PRICE. */
     cheap: boolean;
     disabled: boolean;
@@ -421,9 +450,11 @@ function Group({
                             </span>
                             {(['yes', 'no'] as const).map((side) => {
                                 const price = bet[side];
-                                const active =
-                                    chosen?.ticker === bet.ticker &&
-                                    chosen.side === side;
+                                const active = chosen.some(
+                                    (now) =>
+                                        now.ticker === bet.ticker &&
+                                        now.side === side,
+                                );
 
                                 return (
                                     <button

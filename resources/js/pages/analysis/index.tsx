@@ -193,14 +193,14 @@ function SportPage({ category, leagues, today }: Props) {
             setBetting(row.key);
         }
 
-        // The bet goes away with the star.
-        update(row, { marked: !marked, bet: null });
+        // The bets go away with the star.
+        update(row, { marked: !marked, bets: [] });
         requestJson(
             marked ? marksRoute.destroy.url() : marksRoute.store.url(),
             marked ? 'delete' : 'post',
             marked ? mark : { ...mark, day },
         ).catch(() => {
-            update(row, { marked, bet: game.bet ?? null });
+            update(row, { marked, bets: game.bets ?? [] });
 
             if (!marked) {
                 closeBets();
@@ -488,9 +488,9 @@ function SportPage({ category, leagues, today }: Props) {
                         sport={bettingRow.sport}
                         day={day}
                         game={bettingRow.game}
-                        chosen={bettingRow.game.bet ?? null}
-                        onChange={(bet: ChosenBet | null) =>
-                            update(bettingRow, { bet })
+                        chosen={bettingRow.game.bets ?? []}
+                        onChange={(bets: ChosenBet[]) =>
+                            update(bettingRow, { bets })
                         }
                         onClose={closeBets}
                     />

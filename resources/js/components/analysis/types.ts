@@ -75,7 +75,7 @@ export type Team = {
 
 export type BetSide = 'yes' | 'no';
 
-/** The Kalshi bet a user chose for a favorite (GameMark::bet). */
+/** One Kalshi bet a user chose for a favorite (GameMark::bets). */
 export type ChosenBet = {
     ticker: string;
     side: BetSide | null;
@@ -106,7 +106,7 @@ export type GameBets = {
     groups: BetGroup[];
 };
 
-export type Fan = { id: number; name: string; bet: ChosenBet | null };
+export type Fan = { id: number; name: string; bets: ChosenBet[] };
 
 export type Game = {
     espn_id: string;
@@ -117,8 +117,8 @@ export type Game = {
     neutral: boolean;
     weather: Weather | null;
     marked?: boolean;
-    /** The bet the signed-in user chose for this favorite. */
-    bet?: ChosenBet | null;
+    /** The bets the signed-in user chose for this favorite. */
+    bets?: ChosenBet[];
     /** Only on the Favorites page: every user who starred the game. */
     favorited_by?: Fan[];
     away: Team;
